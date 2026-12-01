@@ -1,0 +1,16 @@
+{
+  "name": "js-workdesk",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Private management console connected to shared Supabase and Google Sheets/Drive",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "2.120.0",
+    "dotenv": "18.0.10",
+    "express": "5.3.0",
+    "googleapis": "190.0.0"
+  }
+}

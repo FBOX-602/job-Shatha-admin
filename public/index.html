@@ -1,0 +1,491 @@
+<!doctype html>
+<html lang="bn">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, nofollow, noarchive" />
+    <title>Private Management Desk</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="style.css?v=20261202" />
+  </head>
+  <body>
+    <header class="header">
+      <div class="container nav-wrap">
+        <div class="brand">
+          <div class="brand-mark">চা<span>সা</span></div>
+          <div class="brand-copy">
+            <b>চাকরি সাথী</b>
+            <small>PRIVATE WORKDESK</small>
+          </div>
+        </div>
+
+        <div class="header-actions">
+          <span class="status-pill" id="deskUserBadge" hidden>Verified</span>
+          <a
+            href="https://job-sathi-black.vercel.app/jobs.html"
+            id="liveSiteLink"
+            class="btn btn-light btn-xs"
+            target="_blank"
+            rel="noopener noreferrer"
+            hidden
+          >
+            লাইভ সাইট দেখুন ↗
+          </a>
+          <button class="btn btn-outline btn-xs" id="deskLogoutBtn" type="button" hidden>
+            লগআউট
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- LOGIN GATE: Strictly User ID + Password ONLY -->
+    <main id="loginView" class="login-shell">
+      <section class="login-card" aria-label="Admin Login">
+        <span class="login-eyebrow">Private Access Only</span>
+        <h1>অ্যাডমিন লগইন</h1>
+        <p>নির্ধারিত ইউজার আইডি ও পাসওয়ার্ড ব্যবহার করে ড্যাশবোর্ডে প্রবেশ করুন।</p>
+
+        <form id="loginForm" class="login-form" autocomplete="on">
+          <div class="field">
+            <label for="loginUser">ইউজার আইডি (User ID)</label>
+            <input
+              id="loginUser"
+              name="username"
+              type="text"
+              required
+              autocomplete="username"
+              placeholder="আপনার ইউজার আইডি লিখুন"
+            />
+          </div>
+
+          <div class="field">
+            <label for="loginPass">পাসওয়ার্ড (Password)</label>
+            <input
+              id="loginPass"
+              name="password"
+              type="password"
+              required
+              autocomplete="current-password"
+              placeholder="••••••••••••"
+            />
+          </div>
+
+          <p id="loginError" class="login-error" hidden></p>
+
+          <button id="loginSubmitBtn" type="submit" class="btn btn-primary">
+            লগইন করুন
+          </button>
+        </form>
+      </section>
+    </main>
+
+    <!-- AUTHENTICATED WORKSPACE -->
+    <div id="workspaceView" hidden>
+      <section class="desk-hero">
+        <div class="container desk-hero-row">
+          <div>
+            <span class="eyebrow">প্রাইভেট ম্যানেজমেন্ট ড্যাশবোর্ড</span>
+            <h1>চাকরির বিজ্ঞপ্তি ও স্ট্যাটাস কন্ট্রোল</h1>
+            <p>
+              এখান থেকে আপলোড করা বিজ্ঞপ্তি ও আপডেট করা স্ট্যাটাস সরাসরি মূল ওয়েবসাইট ও Google
+              Sheet-এ প্রতিফলিত হবে।
+            </p>
+          </div>
+          <div>
+            <button class="btn btn-lime" id="refreshAllBtn" type="button">
+              ↻ ডাটা রিফ্রেশ করুন
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <main class="desk-main">
+        <div class="container">
+          <div class="notice-banner" id="schemaBanner" hidden></div>
+
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <span>মোট বিজ্ঞপ্তি</span>
+              <strong id="kpiTotalJobs">0</strong>
+              <small>সক্রিয় ও ড্রাফট সহ</small>
+            </div>
+            <div class="kpi-card">
+              <span>আবেদন চলছে</span>
+              <strong id="kpiOpenJobs">0</strong>
+              <small>Open সার্কুলার</small>
+            </div>
+            <div class="kpi-card">
+              <span>শীঘ্রই শেষ</span>
+              <strong id="kpiSoonJobs">0</strong>
+              <small>Closing Soon</small>
+            </div>
+            <div class="kpi-card">
+              <span>মোট অর্ডার</span>
+              <strong id="kpiTotalOrders">0</strong>
+              <small>ক্লায়েন্ট আবেদন</small>
+            </div>
+            <div class="kpi-card">
+              <span>পেন্ডিং পেমেন্ট</span>
+              <strong id="kpiPendingOrders">0</strong>
+              <small>ভেরিফিকেশন বাকি</small>
+            </div>
+          </div>
+
+          <div class="tabs-bar">
+            <div class="tabs" role="tablist">
+              <button class="tab-btn active" type="button" data-tab="circulars">
+                চাকরির বিজ্ঞপ্তি (Circulars)
+              </button>
+              <button class="tab-btn" type="button" data-tab="orders">
+                অর্ডার ও স্ট্যাটাস (Orders & Sync)
+              </button>
+              <button class="tab-btn" type="button" data-tab="clients">
+                ক্লায়েন্ট ও ডকুমেন্ট (Clients)
+              </button>
+            </div>
+            <span class="status-toast" id="globalToast"></span>
+          </div>
+
+          <!-- TAB 1: CIRCULARS -->
+          <section id="tabCirculars">
+            <div class="workspace">
+              <div class="card">
+                <div class="card-head">
+                  <div>
+                    <h2 id="jobFormHeading">নতুন চাকরির বিজ্ঞপ্তি যোগ করুন</h2>
+                    <p>কার্ড ও বিস্তারিত পপআপ মডালের সব তথ্য এখান থেকে আপলোড বা এডিট করুন।</p>
+                  </div>
+                  <button class="btn btn-light btn-xs" id="jobFormResetBtn" type="button">
+                    + নতুন ফর্ম
+                  </button>
+                </div>
+
+                <form id="jobForm">
+                  <input type="hidden" id="jobEditingId" value="" />
+
+                  <div class="form-section-title">১. পদের মূল তথ্য ও ক্যাটাগরি</div>
+                  <div class="form-grid">
+                    <div class="field">
+                      <label for="fTitle">পদের নাম (বাংলা) *</label>
+                      <input
+                        id="fTitle"
+                        type="text"
+                        required
+                        placeholder="যেমন: অফিস সহকারী কাম কম্পিউটার মুদ্রাক্ষরিক"
+                      />
+                    </div>
+                    <div class="field">
+                      <label for="fTitleEn">Post Title (English) *</label>
+                      <input
+                        id="fTitleEn"
+                        type="text"
+                        required
+                        placeholder="e.g. Office Assistant cum Computer Typist"
+                      />
+                    </div>
+
+                    <div class="field">
+                      <label for="fOrg">প্রতিষ্ঠানের নাম (বাংলা) *</label>
+                      <input
+                        id="fOrg"
+                        type="text"
+                        required
+                        placeholder="যেমন: বাংলাদেশ সরকারি কর্ম কমিশন"
+                      />
+                    </div>
+                    <div class="field">
+                      <label for="fOrgEn">Organization (English) *</label>
+                      <input
+                        id="fOrgEn"
+                        type="text"
+                        required
+                        placeholder="e.g. Bangladesh Public Service Commission"
+                      />
+                    </div>
+
+                    <div class="field">
+                      <label for="fShort">সংক্ষিপ্ত ব্যাজ (বাংলা)</label>
+                      <input id="fShort" type="text" placeholder="যেমন: বিপিএসসি" />
+                    </div>
+                    <div class="field">
+                      <label for="fShortEn">Short Badge (English)</label>
+                      <input id="fShortEn" type="text" placeholder="e.g. BPSC" />
+                    </div>
+
+                    <div class="field">
+                      <label for="fMinistry">মন্ত্রণালয় / বিভাগ (বাংলা)</label>
+                      <input id="fMinistry" type="text" placeholder="যেমন: জনপ্রশাসন মন্ত্রণালয়" />
+                    </div>
+                    <div class="field">
+                      <label for="fMinistryEn">Ministry / Division (English)</label>
+                      <input
+                        id="fMinistryEn"
+                        type="text"
+                        placeholder="e.g. Ministry of Public Administration"
+                      />
+                    </div>
+
+                    <div class="field">
+                      <label for="fCategory">ক্যাটাগরি *</label>
+                      <select id="fCategory" required>
+                        <option value="admin">প্রশাসন (Admin)</option>
+                        <option value="education">শিক্ষা (Education)</option>
+                        <option value="health">স্বাস্থ্য (Health)</option>
+                        <option value="finance">অর্থ ও ব্যাংক (Finance)</option>
+                      </select>
+                    </div>
+                    <div class="field">
+                      <label for="fStatus">বিজ্ঞপ্তির স্ট্যাটাস *</label>
+                      <select id="fStatus" required>
+                        <option value="open">আবেদন চলছে (Open)</option>
+                        <option value="soon">শীঘ্রই শেষ (Closing Soon)</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div class="form-section-title">২. পদসংখ্যা, বেতন, তারিখ ও আবেদন ফি</div>
+                  <div class="form-grid">
+                    <div class="field">
+                      <label for="fVacancies">পদসংখ্যা (বাংলা)</label>
+                      <input id="fVacancies" type="text" placeholder="যেমন: ৪৫টি" />
+                    </div>
+                    <div class="field">
+                      <label for="fVacanciesEn">Vacancies (English)</label>
+                      <input id="fVacanciesEn" type="text" placeholder="e.g. 45" />
+                    </div>
+
+                    <div class="field">
+                      <label for="fGrade">গ্রেড (বাংলা)</label>
+                      <input id="fGrade" type="text" placeholder="যেমন: ১৬তম গ্রেড" />
+                    </div>
+                    <div class="field">
+                      <label for="fGradeEn">Grade (English)</label>
+                      <input id="fGradeEn" type="text" placeholder="e.g. Grade 16" />
+                    </div>
+
+                    <div class="field">
+                      <label for="fSalary">বেতন স্কেল (বাংলা)</label>
+                      <input id="fSalary" type="text" placeholder="যেমন: ৯,৩০০–২২,৪৯০ টাকা" />
+                    </div>
+                    <div class="field">
+                      <label for="fSalaryEn">Salary Scale (English)</label>
+                      <input id="fSalaryEn" type="text" placeholder="e.g. BDT 9,300–22,490" />
+                    </div>
+
+                    <div class="field">
+                      <label for="fStart">আবেদন শুরু (বাংলা)</label>
+                      <input id="fStart" type="text" placeholder="যেমন: ১০ ডিসেম্বর ২০২৬" />
+                    </div>
+                    <div class="field">
+                      <label for="fStartEn">Start Date (English)</label>
+                      <input id="fStartEn" type="text" placeholder="e.g. 10 Dec 2026" />
+                    </div>
+
+                    <div class="field">
+                      <label for="fEnd">আবেদনের শেষ তারিখ (বাংলা)</label>
+                      <input id="fEnd" type="text" placeholder="যেমন: ২৪ ডিসেম্বর ২০২৬" />
+                    </div>
+                    <div class="field">
+                      <label for="fEndEn">End Date (English)</label>
+                      <input id="fEndEn" type="text" placeholder="e.g. 24 Dec 2026" />
+                    </div>
+
+                    <div class="field">
+                      <label for="fDeadline">কার্ডের শেষ সময় ট্যাগ (বাংলা) <span>(ঐচ্ছিক)</span></label>
+                      <input id="fDeadline" type="text" placeholder="ফাঁকা রাখলে শেষ তারিখ বসবে" />
+                    </div>
+                    <div class="field">
+                      <label for="fDeadlineEn">Card Deadline Tag (EN) <span>(Optional)</span></label>
+                      <input id="fDeadlineEn" type="text" placeholder="Defaults to End Date" />
+                    </div>
+
+                    <div class="field">
+                      <label for="fFee">সরকারি আবেদন ফি (টাকা) *</label>
+                      <input id="fFee" type="number" min="0" step="1" required placeholder="99" />
+                    </div>
+                    <div class="field">
+                      <label for="fOfficial">অফিশিয়াল লিংক / পোর্টাল URL</label>
+                      <input id="fOfficial" type="text" placeholder="https://bpsc.teletalk.com.bd" />
+                    </div>
+                  </div>
+
+                  <div class="form-section-title">৩. বিস্তারিত বর্ণনা, দায়িত্ব ও যোগ্যতা</div>
+                  <div class="form-grid">
+                    <div class="field">
+                      <label for="fDescription">বিস্তারিত বিবরণ (বাংলা)</label>
+                      <textarea id="fDescription" placeholder="পদের কাজের মূল বিবরণ..."></textarea>
+                    </div>
+                    <div class="field">
+                      <label for="fDescriptionEn">Description (English)</label>
+                      <textarea id="fDescriptionEn" placeholder="Role overview in English..."></textarea>
+                    </div>
+
+                    <div class="field">
+                      <label for="fDuties">মূল দায়িত্ব (বাংলা)</label>
+                      <textarea id="fDuties" placeholder="প্রার্থীর প্রধান দায়িত্বসমূহ..."></textarea>
+                    </div>
+                    <div class="field">
+                      <label for="fDutiesEn">Key Responsibilities (English)</label>
+                      <textarea id="fDutiesEn" placeholder="Main duties in English..."></textarea>
+                    </div>
+
+                    <div class="field">
+                      <label for="fRequirements">যোগ্যতা (বাংলা) <span>(প্রতি লাইনে একটি করে)</span></label>
+                      <textarea
+                        id="fRequirements"
+                        rows="4"
+                        placeholder="স্বীকৃত বোর্ড থেকে এইচএসসি পাস&#10;কম্পিউটার টাইপিং দক্ষতা"
+                      ></textarea>
+                    </div>
+                    <div class="field">
+                      <label for="fRequirementsEn">Requirements (EN) <span>(One per line)</span></label>
+                      <textarea
+                        id="fRequirementsEn"
+                        rows="4"
+                        placeholder="HSC or equivalent pass&#10;Computer typing skills"
+                      ></textarea>
+                    </div>
+
+                    <div class="field full">
+                      <label class="toggle-row">
+                        <input id="fIsActive" type="checkbox" checked />
+                        <span>মূল ওয়েবসাইটে দেখান (Publish on Public Site)</span>
+                      </label>
+                    </div>
+                  </div>
+
+                  <div class="form-actions">
+                    <span class="status-toast" id="jobFormMsg"></span>
+                    <div class="btn-row">
+                      <button class="btn btn-light btn-xs" id="jobFormCancelBtn" type="button" hidden>
+                        এডিট বাতিল
+                      </button>
+                      <button class="btn btn-primary" id="jobFormSubmitBtn" type="submit">
+                        বিজ্ঞপ্তি প্রকাশ করুন
+                      </button>
+                    </div>
+                  </div>
+                </form>
+              </div>
+
+              <div class="card">
+                <div class="card-head">
+                  <div>
+                    <h2>প্রকাশিত ও ড্রাফট বিজ্ঞপ্তি</h2>
+                    <p>যেকোনো বিজ্ঞপ্তি এডিট, হাইড/পাবলিশ বা ডিলিট করুন।</p>
+                  </div>
+                </div>
+
+                <div class="list-tools">
+                  <input
+                    id="jobSearch"
+                    class="search-input"
+                    type="search"
+                    placeholder="পদ বা প্রতিষ্ঠানের নাম দিয়ে খুঁজুন..."
+                  />
+                  <select id="jobFilter" class="filter-select">
+                    <option value="all">সব স্ট্যাটাস</option>
+                    <option value="active">প্রকাশিত (Active)</option>
+                    <option value="inactive">লুকানো (Hidden)</option>
+                    <option value="open">আবেদন চলছে</option>
+                    <option value="soon">শীঘ্রই শেষ</option>
+                  </select>
+                </div>
+
+                <div class="jobs-list" id="jobsList">
+                  <div class="empty-msg">লোড হচ্ছে...</div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- TAB 2: ORDERS & SYNC -->
+          <section id="tabOrders" hidden>
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <h2>ক্লায়েন্ট অর্ডার, পেমেন্ট ও ওয়ার্ক স্ট্যাটাস</h2>
+                  <p>
+                    স্ট্যাটাস সেভ করলে ক্লায়েন্টের প্রোফাইল ও Google Sheet উভয় জায়গায় আপডেট হবে।
+                  </p>
+                </div>
+                <input
+                  id="orderSearch"
+                  class="search-input"
+                  type="search"
+                  placeholder="অর্ডার আইডি, নাম, ট্রানজেকশন..."
+                />
+              </div>
+
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>অর্ডার আইডি ও তারিখ</th>
+                      <th>ক্লায়েন্ট</th>
+                      <th>আবেদন ও মোট</th>
+                      <th>পেমেন্ট তথ্য</th>
+                      <th>Payment Status</th>
+                      <th>Work Status</th>
+                      <th>অ্যাডমিন নোট</th>
+                      <th>অ্যাকশন</th>
+                    </tr>
+                  </thead>
+                  <tbody id="ordersBody">
+                    <tr>
+                      <td colspan="8">লোড হচ্ছে...</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+
+          <!-- TAB 3: CLIENTS & DOCUMENTS -->
+          <section id="tabClients" hidden>
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <h2>নিবন্ধিত ক্লায়েন্ট ও প্রাইভেট ডকুমেন্ট</h2>
+                  <p>ক্লায়েন্টের প্রোফাইল ও Google Drive ডকুমেন্ট নিরাপদভাবে দেখুন।</p>
+                </div>
+                <input
+                  id="clientSearch"
+                  class="search-input"
+                  type="search"
+                  placeholder="Client ID, নাম, মোবাইল বা ইমেইল..."
+                />
+              </div>
+
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Client Code</th>
+                      <th>নাম ও ইমেইল</th>
+                      <th>ফোন ও জেলা</th>
+                      <th>শিক্ষাগত যোগ্যতা</th>
+                      <th>প্রাইভেট ডকুমেন্টস</th>
+                    </tr>
+                  </thead>
+                  <tbody id="clientsBody">
+                    <tr>
+                      <td colspan="5">লোড হচ্ছে...</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+
+    <script src="app.js?v=20261202"></script>
+  </body>
+</html>
