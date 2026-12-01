@@ -125,6 +125,7 @@ function checkRateLimit(ip) {
 }
 
 function requireAdmin(req, res, next) {
+  res.setHeader('Cache-Control', 'private, no-store');
   if (!supabaseAdmin) {
     return res.status(503).json({
       error: 'Database configuration is missing on server.'
