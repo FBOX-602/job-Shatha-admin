@@ -244,6 +244,68 @@ function buildDbJobPayload(b) {
   };
 }
 
+function mapDbServiceToFrontend(row) {
+  return {
+    id: Number(row.id),
+    tier: row.tier || '',
+    tierEn: row.tier_en || row.tier || '',
+    badge: row.badge || '',
+    badgeEn: row.badge_en || row.badge || '',
+    title: row.title || '',
+    titleEn: row.title_en || row.title || '',
+    description: row.description || '',
+    descriptionEn: row.description_en || row.description || '',
+    price: Number(row.price ?? 99),
+    unit: row.unit || '/ প্রতি আবেদন',
+    unitEn: row.unit_en || row.unit || '/ application',
+    features: Array.isArray(row.features) ? row.features : [],
+    featuresEn: Array.isArray(row.features_en) ? row.features_en : [],
+    ctaText: row.cta_text || 'সার্ভিস নিন ↗',
+    ctaTextEn: row.cta_text_en || row.cta_text || 'Choose Service ↗',
+    btnStyle: ['outline', 'light', 'primary'].includes(row.btn_style) ? row.btn_style : 'outline',
+    isFeatured: Boolean(row.is_featured),
+    sortOrder: Number(row.sort_order ?? 10),
+    isActive: row.is_active !== false
+  };
+}
+
+function buildDbServicePayload(b) {
+  const title = String(b.title || '').trim();
+  if (!title) {
+    throw new Error('Service Title is required.');
+  }
+  const tier = String(b.tier || '').trim();
+  const badge = String(b.badge || '').trim();
+  const desc = String(b.description || '').trim();
+  const unit = String(b.unit || '/ প্রতি আবেদন').trim();
+  const ctaText = String(b.ctaText || 'সার্ভিস নিন ↗').trim();
+  const featBn = parseLinesField(b.features);
+  const featEn = parseLinesField(b.featuresEn);
+  const btnStyle = ['outline', 'light', 'primary'].includes(b.btnStyle) ? b.btnStyle : 'outline';
+
+  return {
+    tier,
+    tier_en: String(b.tierEn || tier).trim(),
+    badge,
+    badge_en: String(b.badgeEn || badge).trim(),
+    title,
+    title_en: String(b.titleEn || title).trim(),
+    description: desc,
+    description_en: String(b.descriptionEn || desc).trim(),
+    price: Math.max(0, Math.round(Number(b.price ?? 99) || 0)),
+    unit,
+    unit_en: String(b.unitEn || unit).trim(),
+    features: featBn,
+    features_en: featEn.length > 0 ? featEn : featBn,
+    cta_text: ctaText,
+    cta_text_en: String(b.ctaTextEn || ctaText).trim(),
+    btn_style: btnStyle,
+    is_featured: Boolean(b.isFeatured),
+    sort_order: Math.max(0, Math.round(Number(b.sortOrder ?? 10) || 0)),
+    is_active: b.isActive !== false
+  };
+}
+
 function sanitizeFileName(name) {
   const base = path.basename(name || 'document').replace(/[^a-zA-Z0-9._-]/g, '_');
   return base.slice(0, 120) || 'document';
@@ -292,8 +354,13 @@ app.get('/api/session', requireAdmin, (req, res) => {
 
 app.get('/api/admin/overview', requireAdmin, async (req, res) => {
   try {
-    const [jobsRes, ordersRes, profilesRes, docsRes] = await Promise.all([
+    const [jobsRes, servicesRes, ordersRes, profilesRes, docsRes] = await Promise.all([
       supabaseAdmin.from('job_circulars').select('*').order('id', { ascending: false }),
+      supabaseAdmin
+        .from('service_packages')
+        .select('*')
+        .order('sort_order', { ascending: true })
+        .order('id', { ascending: true }),
       supabaseAdmin.from('payment_orders').select('*').order('created_at', { ascending: false }),
       supabaseAdmin
         .from('profiles')
@@ -309,6 +376,8 @@ app.get('/api/admin/overview', requireAdmin, async (req, res) => {
       username: req.adminUser,
       jobs: (jobsRes.data || []).map(mapDbJobToFrontend),
       jobsError: jobsRes.error?.message || null,
+      services: (servicesRes.data || []).map(mapDbServiceToFrontend),
+      servicesError: servicesRes.error?.message || null,
       orders: ordersRes.data || [],
       profiles: profilesRes.data || [],
       documents: docsRes.data || []
@@ -368,6 +437,61 @@ app.delete('/api/admin/jobs/:id', requireAdmin, async (req, res) => {
 
     if (error) throw new Error(error.message);
     res.json({ deleted: true, id: jobId });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+app.post('/api/admin/services', requireAdmin, async (req, res) => {
+  try {
+    const payload = buildDbServicePayload(req.body || {});
+    const { data, error } = await supabaseAdmin
+      .from('service_packages')
+      .insert(payload)
+      .select('*')
+      .single();
+
+    if (error) throw new Error(error.message);
+    res.status(201).json({ service: mapDbServiceToFrontend(data) });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+app.put('/api/admin/services/:id', requireAdmin, async (req, res) => {
+  try {
+    const srvId = Number(req.params.id);
+    if (!Number.isInteger(srvId) || srvId <= 0) {
+      return res.status(400).json({ error: 'Invalid service ID.' });
+    }
+    const payload = buildDbServicePayload(req.body || {});
+    const { data, error } = await supabaseAdmin
+      .from('service_packages')
+      .update(payload)
+      .eq('id', srvId)
+      .select('*')
+      .single();
+
+    if (error) throw new Error(error.message);
+    res.json({ service: mapDbServiceToFrontend(data) });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+app.delete('/api/admin/services/:id', requireAdmin, async (req, res) => {
+  try {
+    const srvId = Number(req.params.id);
+    if (!Number.isInteger(srvId) || srvId <= 0) {
+      return res.status(400).json({ error: 'Invalid service ID.' });
+    }
+    const { error } = await supabaseAdmin
+      .from('service_packages')
+      .delete()
+      .eq('id', srvId);
+
+    if (error) throw new Error(error.message);
+    res.json({ deleted: true, id: srvId });
   } catch (err) {
     res.status(400).json({ error: err.message });
   }

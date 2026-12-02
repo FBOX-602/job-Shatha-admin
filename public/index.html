@@ -11,7 +11,7 @@
       href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="style.css?v=20261202" />
+    <link rel="stylesheet" href="style.css?v=20261202b" />
   </head>
   <body>
     <header class="header">
@@ -125,6 +125,11 @@
               <small>Closing Soon</small>
             </div>
             <div class="kpi-card">
+              <span>মোট সার্ভিস কার্ড</span>
+              <strong id="kpiTotalServices">0</strong>
+              <small>সক্রিয় প্যাকেজ</small>
+            </div>
+            <div class="kpi-card">
               <span>মোট অর্ডার</span>
               <strong id="kpiTotalOrders">0</strong>
               <small>ক্লায়েন্ট আবেদন</small>
@@ -140,6 +145,9 @@
             <div class="tabs" role="tablist">
               <button class="tab-btn active" type="button" data-tab="circulars">
                 চাকরির বিজ্ঞপ্তি (Circulars)
+              </button>
+              <button class="tab-btn" type="button" data-tab="services">
+                সার্ভিস কার্ড (Services)
               </button>
               <button class="tab-btn" type="button" data-tab="orders">
                 অর্ডার ও স্ট্যাটাস (Orders & Sync)
@@ -404,7 +412,170 @@
             </div>
           </section>
 
-          <!-- TAB 2: ORDERS & SYNC -->
+          <!-- TAB 2: SERVICE CARDS -->
+          <section id="tabServices" hidden>
+            <div class="workspace">
+              <div class="card">
+                <div class="card-head">
+                  <div>
+                    <h2 id="serviceFormHeading">নতুন সার্ভিস কার্ড যোগ করুন</h2>
+                    <p>কার্ডের টাইটেল, মূল্য, ফিচার এবং বাটন সেট করলে মূল সাইটে একই কার্ড তৈরি হবে।</p>
+                  </div>
+                  <button class="btn btn-light btn-xs" id="serviceFormResetBtn" type="button">
+                    + নতুন সার্ভিস
+                  </button>
+                </div>
+
+                <form id="serviceForm">
+                  <input type="hidden" id="serviceEditingId" value="" />
+
+                  <div class="form-section-title">১. কার্ডের শিরোনাম ও ব্যাজ</div>
+                  <div class="form-grid">
+                    <div class="field">
+                      <label for="sTier">সার্ভিস ধরন / Tier (বাংলা)</label>
+                      <input id="sTier" type="text" placeholder="যেমন: বেসিক সার্ভিস" />
+                    </div>
+                    <div class="field">
+                      <label for="sTierEn">Service Tier (English)</label>
+                      <input id="sTierEn" type="text" placeholder="e.g. Basic Service" />
+                    </div>
+
+                    <div class="field">
+                      <label for="sBadge">টপ ব্যাজ (বাংলা)</label>
+                      <input id="sBadge" type="text" placeholder="যেমন: সবচেয়ে জনপ্রিয়" />
+                    </div>
+                    <div class="field">
+                      <label for="sBadgeEn">Top Badge (English)</label>
+                      <input id="sBadgeEn" type="text" placeholder="e.g. Most Popular" />
+                    </div>
+
+                    <div class="field">
+                      <label for="sTitle">কার্ডের মূল নাম (বাংলা) *</label>
+                      <input id="sTitle" type="text" required placeholder="যেমন: সিঙ্গেল আবেদন সহায়তা" />
+                    </div>
+                    <div class="field">
+                      <label for="sTitleEn">Card Title (English) *</label>
+                      <input id="sTitleEn" type="text" required placeholder="e.g. Single Application Prep" />
+                    </div>
+
+                    <div class="field">
+                      <label for="sDescription">সংক্ষিপ্ত বিবরণ (বাংলা)</label>
+                      <textarea id="sDescription" rows="2" placeholder="সার্ভিসটির সংক্ষিপ্ত বর্ণনা..."></textarea>
+                    </div>
+                    <div class="field">
+                      <label for="sDescriptionEn">Short Description (English)</label>
+                      <textarea id="sDescriptionEn" rows="2" placeholder="Brief package description..."></textarea>
+                    </div>
+                  </div>
+
+                  <div class="form-section-title">২. মূল্য, একক ও বাটন</div>
+                  <div class="form-grid">
+                    <div class="field">
+                      <label for="sPrice">মূল্য (টাকা) *</label>
+                      <input id="sPrice" type="number" min="0" step="1" required placeholder="99" />
+                    </div>
+                    <div class="field">
+                      <label for="sSortOrder">কার্ড সিরিয়াল (Sort Order)</label>
+                      <input id="sSortOrder" type="number" min="0" step="1" value="10" placeholder="1, 2, 3..." />
+                    </div>
+
+                    <div class="field">
+                      <label for="sUnit">সময়/ইউনিট (বাংলা)</label>
+                      <input id="sUnit" type="text" placeholder="যেমন: / প্রতি আবেদন বা / ৩০ দিন" />
+                    </div>
+                    <div class="field">
+                      <label for="sUnitEn">Unit Label (English)</label>
+                      <input id="sUnitEn" type="text" placeholder="e.g. / application or / 30 days" />
+                    </div>
+
+                    <div class="field">
+                      <label for="sCtaText">বাটন লেখা (বাংলা)</label>
+                      <input id="sCtaText" type="text" placeholder="যেমন: বেসিক সার্ভিস নিন ↗" />
+                    </div>
+                    <div class="field">
+                      <label for="sCtaTextEn">Button Text (English)</label>
+                      <input id="sCtaTextEn" type="text" placeholder="e.g. Choose Basic ↗" />
+                    </div>
+
+                    <div class="field full">
+                      <label for="sBtnStyle">বাটন কালার স্টাইল</label>
+                      <select id="sBtnStyle">
+                        <option value="outline">আউটলাইন (Outline)</option>
+                        <option value="light">হালকা/হাইলাইট (Light - Featured কার্ডের জন্য)</option>
+                        <option value="primary">গাঢ় সবুজ (Dark Green)</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div class="form-section-title">৩. সুবিধাসমূহ (প্রতি লাইনে একটি করে বুলেট)</div>
+                  <div class="form-grid">
+                    <div class="field">
+                      <label for="sFeatures">সুবিধা তালিকা (বাংলা) <span>(প্রতি লাইনে ১টি)</span></label>
+                      <textarea
+                        id="sFeatures"
+                        rows="5"
+                        placeholder="১টি চাকরির সম্পূর্ণ আবেদন প্রস্তুতি সহায়তা&#10;ছবি ও স্বাক্ষর নির্ধারিত সাইজে রিসাইজ&#10;WhatsApp-এ ধাপে ধাপে আবেদন গাইডলাইন"
+                      ></textarea>
+                    </div>
+                    <div class="field">
+                      <label for="sFeaturesEn">Features List (English) <span>(One per line)</span></label>
+                      <textarea
+                        id="sFeaturesEn"
+                        rows="5"
+                        placeholder="Complete prep support for 1 job application&#10;Photo & signature resizing&#10;Step-by-step guidance via WhatsApp"
+                      ></textarea>
+                    </div>
+
+                    <div class="field full">
+                      <label class="toggle-row">
+                        <input id="sIsFeatured" type="checkbox" />
+                        <span>হাইলাইটেড কার্ড হিসেবে দেখান (Dark Green Featured Card)</span>
+                      </label>
+                    </div>
+                    <div class="field full">
+                      <label class="toggle-row">
+                        <input id="sIsActive" type="checkbox" checked />
+                        <span>মূল ওয়েবসাইটে দেখান (Publish on Public Services Page)</span>
+                      </label>
+                    </div>
+                  </div>
+
+                  <div class="form-actions">
+                    <span class="status-toast" id="serviceFormMsg"></span>
+                    <div class="btn-row">
+                      <button class="btn btn-light btn-xs" id="serviceFormCancelBtn" type="button" hidden>
+                        এডিট বাতিল
+                      </button>
+                      <button class="btn btn-primary" id="serviceFormSubmitBtn" type="submit">
+                        সার্ভিস কার্ড সেভ করুন
+                      </button>
+                    </div>
+                  </div>
+                </form>
+              </div>
+
+              <div>
+                <div class="card service-preview-wrap">
+                  <div class="service-preview-label">লাইভ কার্ড প্রিভিউ (ওয়েবসাইটে যেমন দেখাবে)</div>
+                  <div id="serviceLivePreview"></div>
+                </div>
+
+                <div class="card">
+                  <div class="card-head">
+                    <div>
+                      <h2>সব সার্ভিস কার্ড মেনু</h2>
+                      <p>ওয়েবসাইটের হোম ও সার্ভিস পেজে প্রদর্শিত কার্ডসমূহ এখান থেকে নিয়ন্ত্রণ করুন।</p>
+                    </div>
+                  </div>
+                  <div class="service-cards-grid" id="servicesGrid">
+                    <div class="empty-msg">লোড হচ্ছে...</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- TAB 3: ORDERS & SYNC -->
           <section id="tabOrders" hidden>
             <div class="card">
               <div class="card-head">
@@ -486,6 +657,6 @@
       </main>
     </div>
 
-    <script src="app.js?v=20261202"></script>
+    <script src="app.js?v=20261202b"></script>
   </body>
 </html>

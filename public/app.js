@@ -7,11 +7,14 @@ const state = {
   overview: {
     jobs: [],
     jobsError: null,
+    services: [],
+    servicesError: null,
     orders: [],
     profiles: [],
     documents: []
   },
-  editingJobId: null
+  editingJobId: null,
+  editingServiceId: null
 };
 
 function esc(value) {
@@ -31,6 +34,13 @@ function setToast(message, isError = false) {
 
 function setJobFormMsg(message, isError = false) {
   const el = $('#jobFormMsg');
+  if (!el) return;
+  el.textContent = message || '';
+  el.classList.toggle('is-error', Boolean(isError));
+}
+
+function setServiceFormMsg(message, isError = false) {
+  const el = $('#serviceFormMsg');
   if (!el) return;
   el.textContent = message || '';
   el.classList.toggle('is-error', Boolean(isError));
@@ -95,6 +105,7 @@ function switchTab(tabName) {
     btn.classList.toggle('active', btn.dataset.tab === tabName);
   });
   $('#tabCirculars').hidden = tabName !== 'circulars';
+  $('#tabServices').hidden = tabName !== 'services';
   $('#tabOrders').hidden = tabName !== 'orders';
   $('#tabClients').hidden = tabName !== 'clients';
 }
@@ -112,9 +123,10 @@ function categoryLabel(cat) {
 function renderSchemaBanner() {
   const banner = $('#schemaBanner');
   if (!banner) return;
-  if (state.overview.jobsError) {
+  const msgs = [state.overview.jobsError, state.overview.servicesError].filter(Boolean);
+  if (msgs.length) {
     banner.hidden = false;
-    banner.textContent = `Database notice: ${state.overview.jobsError}`;
+    banner.textContent = `Database notice: ${msgs.join(' | ')}`;
   } else {
     banner.hidden = true;
     banner.textContent = '';
@@ -123,6 +135,7 @@ function renderSchemaBanner() {
 
 function renderKpis() {
   const jobsList = state.overview.jobs || [];
+  const servicesList = state.overview.services || [];
   const ordersList = state.overview.orders || [];
   $('#kpiTotalJobs').textContent = String(jobsList.length);
   $('#kpiOpenJobs').textContent = String(
@@ -131,6 +144,11 @@ function renderKpis() {
   $('#kpiSoonJobs').textContent = String(
     jobsList.filter(j => j.isActive !== false && j.status === 'soon').length
   );
+  if ($('#kpiTotalServices')) {
+    $('#kpiTotalServices').textContent = String(
+      servicesList.filter(s => s.isActive !== false).length
+    );
+  }
   $('#kpiTotalOrders').textContent = String(ordersList.length);
   $('#kpiPendingOrders').textContent = String(
     ordersList.filter(o => (o.payment_status || 'Pending') === 'Pending').length
@@ -466,6 +484,8 @@ async function loadOverview() {
     renderSchemaBanner();
     renderKpis();
     renderJobsList();
+    renderServicesGrid();
+    renderServicePreview();
     renderOrdersTable();
     renderClientsTable();
     setToast(`আপডেটেড • ${new Date().toLocaleTimeString('en-GB')}`);
@@ -689,6 +709,255 @@ function bindEvents() {
       handleViewClientDoc(viewBtn.dataset.docView, viewBtn.dataset.docName);
     }
   });
+
+  $('#serviceForm')?.addEventListener('submit', handleServiceFormSubmit);
+  $('#serviceForm')?.addEventListener('input', renderServicePreview);
+  $('#serviceForm')?.addEventListener('change', renderServicePreview);
+  $('#serviceFormResetBtn')?.addEventListener('click', () => populateServiceForm(null));
+  $('#serviceFormCancelBtn')?.addEventListener('click', () => populateServiceForm(null));
+
+  $('#servicesGrid')?.addEventListener('click', e => {
+    const editBtn = e.target.closest('[data-srv-edit]');
+    if (editBtn) {
+      const srv = (state.overview.services || []).find(
+        s => Number(s.id) === Number(editBtn.dataset.srvEdit)
+      );
+      if (srv) {
+        populateServiceForm(srv);
+        window.scrollTo({ top: 150, behavior: 'smooth' });
+      }
+      return;
+    }
+
+    const toggleBtn = e.target.closest('[data-srv-toggle]');
+    if (toggleBtn) {
+      handleToggleServiceActive(Number(toggleBtn.dataset.srvToggle));
+      return;
+    }
+
+    const delBtn = e.target.closest('[data-srv-delete]');
+    if (delBtn) {
+      handleDeleteService(Number(delBtn.dataset.srvDelete));
+    }
+  });
+}
+
+function buildServiceCardHtml(s, { isPreview = false, isEditing = false } = {}) {
+  const tier = s.tier || 'সার্ভিস প্যাকেজ';
+  const badge = s.badge || '';
+  const title = s.title || 'সার্ভিসের নাম';
+  const desc = s.description || 'সার্ভিসের সংক্ষিপ্ত বিবরণ এখানে দেখাবে।';
+  const price = Number(s.price ?? 99);
+  const unit = s.unit || '/ প্রতি আবেদন';
+  const ctaText = s.ctaText || 'সার্ভিস নিন ↗';
+  const feats = Array.isArray(s.features)
+    ? s.features
+    : String(s.features || '')
+        .split(/\r?\n/)
+        .map(v => v.trim())
+        .filter(Boolean);
+  const btnClass =
+    s.btnStyle === 'light'
+      ? 'btn-light'
+      : s.btnStyle === 'primary'
+        ? 'btn-primary'
+        : s.isFeatured
+          ? 'btn-light'
+          : 'btn-outline';
+
+  const adminBar = isPreview
+    ? ''
+    : `
+      <div class="service-card-admin-bar">
+        <span class="${s.isActive === false ? 'badge-draft' : 'badge-active'}">
+          ${s.isActive === false ? 'লুকানো' : 'প্রকাশিত'} • #${Number(s.sortOrder ?? 10)}
+        </span>
+        <div class="btn-row">
+          <button class="btn btn-primary btn-xs" type="button" data-srv-edit="${s.id}">এডিট</button>
+          <button class="btn btn-light btn-xs" type="button" data-srv-toggle="${s.id}">
+            ${s.isActive === false ? 'পাবলিশ' : 'হাইড'}
+          </button>
+          <button class="btn btn-danger-ghost btn-xs" type="button" data-srv-delete="${s.id}">ডিলিট</button>
+        </div>
+      </div>
+    `;
+
+  return `
+    <article class="pricing-card ${s.isFeatured ? 'featured' : ''} ${isEditing ? 'is-editing' : ''}">
+      <div class="pricing-top">
+        <span class="pricing-tier">${esc(tier)}</span>
+        ${badge ? `<span class="pricing-badge">${esc(badge)}</span>` : ''}
+      </div>
+      <h3>${esc(title)}</h3>
+      <p class="pricing-desc">${esc(desc)}</p>
+      <div class="price-row">
+        <span class="price-amount">৳${price}</span>
+        <span class="price-unit">${esc(unit)}</span>
+      </div>
+      <ul class="pricing-features">
+        ${
+          feats.length
+            ? feats.map(f => `<li>${esc(f)}</li>`).join('')
+            : '<li>সার্ভিস সুবিধাসমূহ এখানে দেখাবে</li>'
+        }
+      </ul>
+      <button type="button" class="btn ${btnClass} pricing-cta">${esc(ctaText)}</button>
+      ${adminBar}
+    </article>
+  `;
+}
+
+function collectServiceFormPayload() {
+  return {
+    tier: $('#sTier')?.value.trim() || '',
+    tierEn: $('#sTierEn')?.value.trim() || '',
+    badge: $('#sBadge')?.value.trim() || '',
+    badgeEn: $('#sBadgeEn')?.value.trim() || '',
+    title: $('#sTitle')?.value.trim() || '',
+    titleEn: $('#sTitleEn')?.value.trim() || '',
+    description: $('#sDescription')?.value.trim() || '',
+    descriptionEn: $('#sDescriptionEn')?.value.trim() || '',
+    price: Number($('#sPrice')?.value || 0),
+    sortOrder: Number($('#sSortOrder')?.value || 10),
+    unit: $('#sUnit')?.value.trim() || '',
+    unitEn: $('#sUnitEn')?.value.trim() || '',
+    ctaText: $('#sCtaText')?.value.trim() || '',
+    ctaTextEn: $('#sCtaTextEn')?.value.trim() || '',
+    btnStyle: $('#sBtnStyle')?.value || 'outline',
+    features: $('#sFeatures')?.value || '',
+    featuresEn: $('#sFeaturesEn')?.value || '',
+    isFeatured: Boolean($('#sIsFeatured')?.checked),
+    isActive: $('#sIsActive') ? $('#sIsActive').checked : true
+  };
+}
+
+function renderServicePreview() {
+  const wrap = $('#serviceLivePreview');
+  if (!wrap) return;
+  wrap.innerHTML = buildServiceCardHtml(collectServiceFormPayload(), { isPreview: true });
+}
+
+function renderServicesGrid() {
+  const wrap = $('#servicesGrid');
+  if (!wrap) return;
+  const list = state.overview.services || [];
+  if (!list.length) {
+    wrap.innerHTML = `<div class="empty-msg">কোনো সার্ভিস কার্ড পাওয়া যায়নি।</div>`;
+    return;
+  }
+  wrap.innerHTML = list
+    .map(s =>
+      buildServiceCardHtml(s, {
+        isPreview: false,
+        isEditing: Number(state.editingServiceId) === Number(s.id)
+      })
+    )
+    .join('');
+}
+
+function populateServiceForm(s) {
+  state.editingServiceId = s ? s.id : null;
+  $('#serviceEditingId').value = s ? String(s.id) : '';
+  $('#serviceFormHeading').textContent = s
+    ? `সার্ভিস কার্ড এডিট করছেন (#${s.id})`
+    : 'নতুন সার্ভিস কার্ড যোগ করুন';
+  $('#serviceFormSubmitBtn').textContent = s ? 'পরিবর্তন সেভ করুন' : 'সার্ভিস কার্ড সেভ করুন';
+  $('#serviceFormCancelBtn').hidden = !s;
+
+  $('#sTier').value = s?.tier || '';
+  $('#sTierEn').value = s?.tierEn || '';
+  $('#sBadge').value = s?.badge || '';
+  $('#sBadgeEn').value = s?.badgeEn || '';
+  $('#sTitle').value = s?.title || '';
+  $('#sTitleEn').value = s?.titleEn || '';
+  $('#sDescription').value = s?.description || '';
+  $('#sDescriptionEn').value = s?.descriptionEn || '';
+  $('#sPrice').value = s?.price !== undefined ? String(s.price) : '';
+  $('#sSortOrder').value = s?.sortOrder !== undefined ? String(s.sortOrder) : '10';
+  $('#sUnit').value = s?.unit || '';
+  $('#sUnitEn').value = s?.unitEn || '';
+  $('#sCtaText').value = s?.ctaText || '';
+  $('#sCtaTextEn').value = s?.ctaTextEn || '';
+  $('#sBtnStyle').value = s?.btnStyle || 'outline';
+  $('#sFeatures').value = Array.isArray(s?.features) ? s.features.join('\n') : s?.features || '';
+  $('#sFeaturesEn').value = Array.isArray(s?.featuresEn)
+    ? s.featuresEn.join('\n')
+    : s?.featuresEn || '';
+  $('#sIsFeatured').checked = Boolean(s?.isFeatured);
+  $('#sIsActive').checked = s ? s.isActive !== false : true;
+
+  setServiceFormMsg('');
+  renderServicePreview();
+  renderServicesGrid();
+}
+
+async function handleServiceFormSubmit(e) {
+  e.preventDefault();
+  const payload = collectServiceFormPayload();
+  const editingId = $('#serviceEditingId').value;
+  const submitBtn = $('#serviceFormSubmitBtn');
+  submitBtn.disabled = true;
+  setServiceFormMsg('সেভ হচ্ছে...');
+
+  try {
+    if (editingId) {
+      await apiJson(`/api/admin/services/${editingId}`, {
+        method: 'PUT',
+        body: JSON.stringify(payload)
+      });
+      setServiceFormMsg('সার্ভিস কার্ড সফলভাবে আপডেট হয়েছে।');
+      setToast('সার্ভিস কার্ড আপডেট করা হয়েছে।');
+    } else {
+      await apiJson('/api/admin/services', {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      });
+      setServiceFormMsg('নতুন সার্ভিস কার্ড সফলভাবে যোগ হয়েছে।');
+      setToast('নতুন সার্ভিস কার্ড যোগ করা হয়েছে।');
+    }
+    populateServiceForm(null);
+    await loadOverview();
+  } catch (err) {
+    setServiceFormMsg(err.message, true);
+    setToast(err.message, true);
+  } finally {
+    submitBtn.disabled = false;
+  }
+}
+
+async function handleToggleServiceActive(srvId) {
+  const srv = (state.overview.services || []).find(s => Number(s.id) === Number(srvId));
+  if (!srv) return;
+  try {
+    await apiJson(`/api/admin/services/${srvId}`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        ...srv,
+        isActive: srv.isActive === false
+      })
+    });
+    setToast(srv.isActive === false ? 'সার্ভিস কার্ড পাবলিশ করা হয়েছে।' : 'সার্ভিস কার্ড হাইড করা হয়েছে।');
+    await loadOverview();
+  } catch (err) {
+    setToast(err.message, true);
+  }
+}
+
+async function handleDeleteService(srvId) {
+  const srv = (state.overview.services || []).find(s => Number(s.id) === Number(srvId));
+  if (!srv) return;
+  if (!window.confirm(`আপনি কি "${srv.title}" সার্ভিস কার্ডটি ডিলিট করতে চান?`)) return;
+
+  try {
+    await apiJson(`/api/admin/services/${srvId}`, { method: 'DELETE' });
+    if (Number(state.editingServiceId) === Number(srvId)) {
+      populateServiceForm(null);
+    }
+    setToast('সার্ভিস কার্ড ডিলিট করা হয়েছে।');
+    await loadOverview();
+  } catch (err) {
+    setToast(err.message, true);
+  }
 }
 
 async function init() {
