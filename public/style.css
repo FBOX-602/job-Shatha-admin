@@ -879,6 +879,77 @@ td {
   }
 }
 
+/* Client Full Profile Editor & Upload Slot Manager */
+.form-grid.three-col {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.address-split-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+.address-subcard {
+  border: 1px solid #dfe6d8;
+  border-radius: 12px;
+  padding: 14px;
+  background: #fafcf7;
+}
+
+.address-subcard-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.address-subcard-head b {
+  font-size: 13px;
+  color: var(--green2);
+}
+
+.inline-check-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.inline-check-label input {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--green);
+}
+
+.section-sub-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 14px 0 8px;
+  padding-bottom: 5px;
+  border-bottom: 1px dashed #dde4d6;
+}
+
+.section-sub-head span {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--green2);
+}
+
+@media (max-width: 960px) {
+  .form-grid.three-col,
+  .address-split-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-width: 680px) {
   .kpi-grid {
     grid-template-columns: repeat(2, 1fr);

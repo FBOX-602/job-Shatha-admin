@@ -11,10 +11,14 @@ const state = {
     servicesError: null,
     orders: [],
     profiles: [],
-    documents: []
+    documents: [],
+    slots: [],
+    slotsError: null
   },
   editingJobId: null,
-  editingServiceId: null
+  editingServiceId: null,
+  editingClientId: null,
+  editingSlotId: null
 };
 
 function esc(value) {
@@ -123,7 +127,11 @@ function categoryLabel(cat) {
 function renderSchemaBanner() {
   const banner = $('#schemaBanner');
   if (!banner) return;
-  const msgs = [state.overview.jobsError, state.overview.servicesError].filter(Boolean);
+  const msgs = [
+    state.overview.jobsError,
+    state.overview.servicesError,
+    state.overview.slotsError
+  ].filter(Boolean);
   if (msgs.length) {
     banner.hidden = false;
     banner.textContent = `Database notice: ${msgs.join(' | ')}`;
@@ -430,7 +438,7 @@ function renderClientsTable() {
   });
 
   if (!filtered.length) {
-    tbody.innerHTML = `<tr><td colspan="5">কোনো ক্লায়েন্ট প্রোফাইল পাওয়া যায়নি।</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="6">কোনো ক্লায়েন্ট প্রোফাইল পাওয়া যায়নি।</td></tr>`;
     return;
   }
 
@@ -469,7 +477,77 @@ function renderClientsTable() {
           </td>
           <td>${esc(p.highest_education || '-')}</td>
           <td>${docsHtml}</td>
+          <td>
+            <button type="button" class="btn btn-primary btn-xs" data-client-edit="${esc(p.id)}">
+              এডিট / সম্পূর্ণ ফর্ম
+            </button>
+          </td>
         </tr>
+      `;
+    })
+    .join('');
+}
+
+function renderSlotTargetOptions() {
+  const sel = $('#slTargetUser');
+  if (!sel) return;
+  const current = sel.value;
+  const opts = ['<option value="">সকল ক্লায়েন্ট (All Clients)</option>'].concat(
+    (state.overview.profiles || []).map(
+      p =>
+        `<option value="${esc(p.id)}">${esc(p.client_code || 'CLIENT')} • ${esc(p.full_name || p.email || '-')}</option>`
+    )
+  );
+  sel.innerHTML = opts.join('');
+  if (current) sel.value = current;
+}
+
+function renderSlotsList() {
+  const wrap = $('#slotsList');
+  if (!wrap) return;
+  const list = state.overview.slots || [];
+  if (!list.length) {
+    wrap.innerHTML = `<div class="empty-msg">কোনো কাস্টম আপলোড স্লট পাওয়া যায়নি।</div>`;
+    return;
+  }
+
+  const profMap = new Map((state.overview.profiles || []).map(p => [p.id, p]));
+  wrap.innerHTML = list
+    .map(slot => {
+      const targetProf = slot.target_user_id ? profMap.get(slot.target_user_id) : null;
+      const scopeLabel = targetProf
+        ? `${targetProf.client_code} (${targetProf.full_name || targetProf.email})`
+        : 'সকল ক্লায়েন্ট (All)';
+      const kindText = slot.accepted_kind === 'image' ? 'শুধুমাত্র ছবি' : 'ছবি ও PDF';
+      const isEditing = Number(state.editingSlotId) === Number(slot.id);
+
+      return `
+        <article class="job-item ${isEditing ? 'is-editing' : ''}">
+          <div class="job-top">
+            <div>
+              <h3 class="job-title">${esc(slot.title_bn)}</h3>
+              <div class="job-org">${esc(slot.title_en || '')} • Key: <code>${esc(slot.slot_key)}</code></div>
+            </div>
+            <div class="job-badges">
+              <span class="${slot.is_active === false ? 'badge-draft' : 'badge-active'}">
+                ${slot.is_active === false ? 'লুকানো' : 'সক্রিয়'}
+              </span>
+              <span class="badge badge-open">${esc(kindText)}</span>
+            </div>
+          </div>
+          <div class="job-meta">
+            <span>প্রযোজ্য: <strong>${esc(scopeLabel)}</strong></span>
+            <span>সাইজ সীমা: <strong>${Number(slot.max_mb || 5)} MB</strong></span>
+            <span>সিরিয়াল: <strong>#${Number(slot.sort_order ?? 10)}</strong></span>
+          </div>
+          <div class="job-actions">
+            <button class="btn btn-primary btn-xs" type="button" data-slot-edit="${slot.id}">এডিট</button>
+            <button class="btn btn-light btn-xs" type="button" data-slot-toggle="${slot.id}">
+              ${slot.is_active === false ? 'সক্রিয় করুন' : 'হাইড করুন'}
+            </button>
+            <button class="btn btn-danger-ghost btn-xs" type="button" data-slot-delete="${slot.id}">ডিলিট</button>
+          </div>
+        </article>
       `;
     })
     .join('');
@@ -488,6 +566,8 @@ async function loadOverview() {
     renderServicePreview();
     renderOrdersTable();
     renderClientsTable();
+    renderSlotTargetOptions();
+    renderSlotsList();
     setToast(`আপডেটেড • ${new Date().toLocaleTimeString('en-GB')}`);
   } catch (err) {
     if (err.status === 401) {
@@ -704,9 +784,44 @@ function bindEvents() {
   });
 
   $('#clientsBody')?.addEventListener('click', e => {
+    const editBtn = e.target.closest('[data-client-edit]');
+    if (editBtn) {
+      const prof = (state.overview.profiles || []).find(p => p.id === editBtn.dataset.clientEdit);
+      if (prof) openClientEditor(prof);
+      return;
+    }
+
     const viewBtn = e.target.closest('[data-doc-view]');
     if (viewBtn) {
       handleViewClientDoc(viewBtn.dataset.docView, viewBtn.dataset.docName);
+    }
+  });
+
+  $('#newClientProfileBtn')?.addEventListener('click', () => openClientEditor(null));
+  $('#clientEditorCloseBtn')?.addEventListener('click', closeClientEditor);
+  $('#clientEditorCancelBtn')?.addEventListener('click', closeClientEditor);
+  $('#clientProfileForm')?.addEventListener('input', syncAdminClientFormPanels);
+  $('#clientProfileForm')?.addEventListener('change', syncAdminClientFormPanels);
+  $('#clientProfileForm')?.addEventListener('submit', handleClientProfileSubmit);
+
+  $('#slotForm')?.addEventListener('submit', handleSlotFormSubmit);
+  $('#slotFormResetBtn')?.addEventListener('click', () => populateSlotForm(null));
+  $('#slotFormCancelBtn')?.addEventListener('click', () => populateSlotForm(null));
+  $('#slotsList')?.addEventListener('click', e => {
+    const editBtn = e.target.closest('[data-slot-edit]');
+    if (editBtn) {
+      const slot = (state.overview.slots || []).find(s => Number(s.id) === Number(editBtn.dataset.slotEdit));
+      if (slot) populateSlotForm(slot);
+      return;
+    }
+    const toggleBtn = e.target.closest('[data-slot-toggle]');
+    if (toggleBtn) {
+      handleToggleSlotActive(Number(toggleBtn.dataset.slotToggle));
+      return;
+    }
+    const delBtn = e.target.closest('[data-slot-delete]');
+    if (delBtn) {
+      handleDeleteSlot(Number(delBtn.dataset.slotDelete));
     }
   });
 
@@ -954,6 +1069,274 @@ async function handleDeleteService(srvId) {
       populateServiceForm(null);
     }
     setToast('সার্ভিস কার্ড ডিলিট করা হয়েছে।');
+    await loadOverview();
+  } catch (err) {
+    setToast(err.message, true);
+  }
+}
+
+function setClientFormMsg(message, isError = false) {
+  const el = $('#clientFormMsg');
+  if (!el) return;
+  el.textContent = message || '';
+  el.classList.toggle('is-error', Boolean(isError));
+}
+
+function setSlotFormMsg(message, isError = false) {
+  const el = $('#slotFormMsg');
+  if (!el) return;
+  el.textContent = message || '';
+  el.classList.toggle('is-error', Boolean(isError));
+}
+
+function syncAdminClientFormPanels() {
+  const form = $('#clientProfileForm');
+  if (!form) return;
+  if ($('#cMastersWrap')) {
+    $('#cMastersWrap').hidden = !Boolean($('#cMastersChk')?.checked);
+  }
+  if ($('#cExpWrap')) {
+    $('#cExpWrap').hidden = !Boolean($('#cExpChk')?.checked);
+  }
+  const same = Boolean($('#cSameAsPresent')?.checked);
+  const srcMap = {
+    permCareOf: 'presentCareOf',
+    permDistrict: 'district',
+    permVillage: 'presentVillage',
+    permUpazila: 'presentUpazila',
+    permPostOffice: 'presentPostOffice',
+    permPostCode: 'presentPostCode'
+  };
+  Object.entries(srcMap).forEach(([dest, src]) => {
+    const el = form.elements[dest];
+    if (!el) return;
+    if (same) {
+      el.value = form.elements[src]?.value || '';
+      el.readOnly = true;
+    } else {
+      el.readOnly = false;
+    }
+  });
+}
+
+function openClientEditor(profile) {
+  const card = $('#clientEditorCard');
+  const form = $('#clientProfileForm');
+  if (!card || !form) return;
+
+  form.reset();
+  state.editingClientId = profile ? profile.id : null;
+  $('#cEditUserId').value = profile ? profile.id : '';
+  $('#cEmail').readOnly = Boolean(profile);
+  $('#clientEditorHeading').textContent = profile
+    ? `প্রোফাইল এডিট: ${profile.client_code || ''} (${profile.full_name || profile.email || ''})`
+    : 'নতুন ক্লায়েন্ট প্রোফাইল তৈরি করুন';
+  $('#clientFormSubmitBtn').textContent = profile
+    ? 'ক্লায়েন্ট প্রোফাইল আপডেট করুন'
+    : 'নতুন ক্লায়েন্ট তৈরি ও সেভ করুন';
+
+  if (profile) {
+    const app =
+      profile.application_data && typeof profile.application_data === 'object'
+        ? profile.application_data
+        : {};
+    const mapped = {
+      ...app,
+      email: profile.email || app.email || '',
+      name: profile.full_name || app.name || '',
+      phone: profile.mobile_number || app.phone || '',
+      dob: profile.date_of_birth || app.dob || '',
+      nid: profile.nid_number || app.nid || '',
+      gender: profile.gender || app.gender || '',
+      education: profile.highest_education || app.education || '',
+      district: profile.district || app.district || '',
+      sscResultOnly: app.sscResultOnly || profile.ssc_result_board || '',
+      hscResultOnly: app.hscResultOnly || profile.hsc_result_board || '',
+      gradSubject: app.gradSubject || profile.graduation_details || '',
+      presentVillage: app.presentVillage || profile.full_address || '',
+      nationality: app.nationality || 'Bangladeshi'
+    };
+
+    Object.entries(mapped).forEach(([k, v]) => {
+      const el = form.elements[k];
+      if (!el) return;
+      if (el.type === 'checkbox') el.checked = Boolean(v);
+      else el.value = v ?? '';
+    });
+  } else {
+    form.elements.nationality.value = 'Bangladeshi';
+  }
+
+  syncAdminClientFormPanels();
+  setClientFormMsg('');
+  card.hidden = false;
+  card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function closeClientEditor() {
+  state.editingClientId = null;
+  if ($('#clientEditorCard')) $('#clientEditorCard').hidden = true;
+}
+
+function formatJoin(parts) {
+  return parts.map(p => String(p || '').trim()).filter(Boolean).join(', ');
+}
+
+async function handleClientProfileSubmit(e) {
+  e.preventDefault();
+  const form = e.target;
+  const appData = {};
+  Array.from(form.elements).forEach(el => {
+    if (!el.name) return;
+    appData[el.name] = el.type === 'checkbox' ? Boolean(el.checked) : el.value.trim();
+  });
+  if (appData.sameAsPresent) {
+    appData.permCareOf = appData.presentCareOf || '';
+    appData.permDistrict = appData.district || '';
+    appData.permVillage = appData.presentVillage || '';
+    appData.permUpazila = appData.presentUpazila || '';
+    appData.permPostOffice = appData.presentPostOffice || '';
+    appData.permPostCode = appData.presentPostCode || '';
+  }
+
+  const payload = {
+    email: appData.email || '',
+    full_name: appData.name || '',
+    mobile_number: appData.phone || '',
+    date_of_birth: appData.dob || null,
+    nid_number: appData.nid || '',
+    gender: appData.gender || '',
+    highest_education: appData.education || '',
+    district: appData.district || '',
+    ssc_result_board: formatJoin([appData.sscExam, appData.sscResultOnly, appData.sscBoard, appData.sscYear]),
+    hsc_result_board: formatJoin([appData.hscExam, appData.hscResultOnly, appData.hscBoard, appData.hscYear]),
+    graduation_details: formatJoin([appData.gradExam, appData.gradSubject, appData.gradUniversity, appData.gradResult, appData.gradYear]),
+    full_address: formatJoin([appData.presentVillage, appData.presentUpazila, appData.presentPostOffice, appData.district, appData.presentPostCode]),
+    application_data: appData
+  };
+
+  const userId = $('#cEditUserId').value;
+  const btn = $('#clientFormSubmitBtn');
+  btn.disabled = true;
+  setClientFormMsg('সেভ হচ্ছে...');
+  try {
+    if (userId) {
+      await apiJson(`/api/admin/clients/${encodeURIComponent(userId)}`, {
+        method: 'PUT',
+        body: JSON.stringify(payload)
+      });
+      setToast('ক্লায়েন্ট প্রোফাইল আপডেট হয়েছে।');
+    } else {
+      await apiJson('/api/admin/clients', {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      });
+      setToast('নতুন ক্লায়েন্ট প্রোফাইল তৈরি হয়েছে।');
+    }
+    closeClientEditor();
+    await loadOverview();
+  } catch (err) {
+    setClientFormMsg(err.message, true);
+    setToast(err.message, true);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function populateSlotForm(slot) {
+  state.editingSlotId = slot ? slot.id : null;
+  $('#slotEditingId').value = slot ? String(slot.id) : '';
+  $('#slotFormHeading').textContent = slot
+    ? `আপলোড অপশন এডিট করছেন (#${slot.id})`
+    : 'নতুন ছবি / ডকুমেন্ট আপলোড অপশন যোগ করুন';
+  $('#slotFormSubmitBtn').textContent = slot ? 'পরিবর্তন সেভ করুন' : 'আপলোড অপশন সেভ করুন';
+  $('#slotFormCancelBtn').hidden = !slot;
+
+  $('#slTitleBn').value = slot?.title_bn || '';
+  $('#slTitleEn').value = slot?.title_en || '';
+  $('#slDescBn').value = slot?.description_bn || '';
+  $('#slDescEn').value = slot?.description_en || '';
+  $('#slKind').value = slot?.accepted_kind || 'image_pdf';
+  $('#slMaxMb').value = String(slot?.max_mb || 5);
+  $('#slTargetUser').value = slot?.target_user_id || '';
+  $('#slSortOrder').value = slot?.sort_order !== undefined ? String(slot.sort_order) : '10';
+  $('#slIsActive').checked = slot ? slot.is_active !== false : true;
+
+  setSlotFormMsg('');
+  renderSlotsList();
+}
+
+async function handleSlotFormSubmit(e) {
+  e.preventDefault();
+  const payload = {
+    title_bn: $('#slTitleBn').value.trim(),
+    title_en: $('#slTitleEn').value.trim(),
+    description_bn: $('#slDescBn').value.trim(),
+    description_en: $('#slDescEn').value.trim(),
+    accepted_kind: $('#slKind').value,
+    max_mb: Number($('#slMaxMb').value || 5),
+    target_user_id: $('#slTargetUser').value || null,
+    sort_order: Number($('#slSortOrder').value || 10),
+    is_active: $('#slIsActive').checked
+  };
+  const editingId = $('#slotEditingId').value;
+  const btn = $('#slotFormSubmitBtn');
+  btn.disabled = true;
+  setSlotFormMsg('সেভ হচ্ছে...');
+  try {
+    if (editingId) {
+      await apiJson(`/api/admin/slots/${editingId}`, {
+        method: 'PUT',
+        body: JSON.stringify(payload)
+      });
+      setSlotFormMsg('আপলোড অপশন আপডেট হয়েছে।');
+      setToast('আপলোড অপশন আপডেট করা হয়েছে।');
+    } else {
+      await apiJson('/api/admin/slots', {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      });
+      setSlotFormMsg('নতুন আপলোড অপশন যোগ হয়েছে।');
+      setToast('নতুন আপলোড অপশন তৈরি করা হয়েছে।');
+    }
+    populateSlotForm(null);
+    await loadOverview();
+  } catch (err) {
+    setSlotFormMsg(err.message, true);
+    setToast(err.message, true);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function handleToggleSlotActive(slotId) {
+  const slot = (state.overview.slots || []).find(s => Number(s.id) === Number(slotId));
+  if (!slot) return;
+  try {
+    await apiJson(`/api/admin/slots/${slotId}`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        ...slot,
+        is_active: slot.is_active === false
+      })
+    });
+    setToast(slot.is_active === false ? 'অপশন সক্রিয় করা হয়েছে।' : 'অপশন হাইড করা হয়েছে।');
+    await loadOverview();
+  } catch (err) {
+    setToast(err.message, true);
+  }
+}
+
+async function handleDeleteSlot(slotId) {
+  const slot = (state.overview.slots || []).find(s => Number(s.id) === Number(slotId));
+  if (!slot) return;
+  if (!window.confirm(`আপনি কি "${slot.title_bn}" আপলোড অপশনটি ডিলিট করতে চান?`)) return;
+  try {
+    await apiJson(`/api/admin/slots/${slotId}`, { method: 'DELETE' });
+    if (Number(state.editingSlotId) === Number(slotId)) {
+      populateSlotForm(null);
+    }
+    setToast('আপলোড অপশন ডিলিট করা হয়েছে।');
     await loadOverview();
   } catch (err) {
     setToast(err.message, true);

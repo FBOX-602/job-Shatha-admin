@@ -354,7 +354,7 @@ app.get('/api/session', requireAdmin, (req, res) => {
 
 app.get('/api/admin/overview', requireAdmin, async (req, res) => {
   try {
-    const [jobsRes, servicesRes, ordersRes, profilesRes, docsRes] = await Promise.all([
+    const [jobsRes, servicesRes, ordersRes, profilesRes, docsRes, slotsRes] = await Promise.all([
       supabaseAdmin.from('job_circulars').select('*').order('id', { ascending: false }),
       supabaseAdmin
         .from('service_packages')
@@ -364,12 +364,17 @@ app.get('/api/admin/overview', requireAdmin, async (req, res) => {
       supabaseAdmin.from('payment_orders').select('*').order('created_at', { ascending: false }),
       supabaseAdmin
         .from('profiles')
-        .select('id, client_code, full_name, mobile_number, email, district, highest_education, created_at')
+        .select('*')
         .order('created_at', { ascending: false }),
       supabaseAdmin
         .from('client_documents')
         .select('id, user_id, client_code, doc_type, file_name, mime_type, file_size, created_at')
-        .order('created_at', { ascending: false })
+        .order('created_at', { ascending: false }),
+      supabaseAdmin
+        .from('document_slots')
+        .select('*')
+        .order('sort_order', { ascending: true })
+        .order('id', { ascending: true })
     ]);
 
     res.json({
@@ -380,7 +385,9 @@ app.get('/api/admin/overview', requireAdmin, async (req, res) => {
       servicesError: servicesRes.error?.message || null,
       orders: ordersRes.data || [],
       profiles: profilesRes.data || [],
-      documents: docsRes.data || []
+      documents: docsRes.data || [],
+      slots: slotsRes.data || [],
+      slotsError: slotsRes.error?.message || null
     });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -565,6 +572,203 @@ app.get('/api/admin/documents/:id/file', requireAdmin, async (req, res) => {
     stream.pipe(res);
   } catch (err) {
     res.status(500).json({ error: err.message });
+  }
+});
+
+function buildClientProfilePayload(b = {}) {
+  const app = b.application_data && typeof b.application_data === 'object' && !Array.isArray(b.application_data)
+    ? b.application_data
+    : {};
+  const payload = {
+    full_name: String(b.full_name ?? app.name ?? '').trim().slice(0, 140),
+    mobile_number: String(b.mobile_number ?? app.phone ?? '').trim().slice(0, 32),
+    date_of_birth: b.date_of_birth || app.dob ? String(b.date_of_birth || app.dob).slice(0, 10) : null,
+    nid_number: String(b.nid_number ?? app.nid ?? '').trim().slice(0, 60),
+    gender: String(b.gender ?? app.gender ?? '').trim().slice(0, 24),
+    highest_education: String(b.highest_education ?? app.education ?? '').trim().slice(0, 60),
+    district: String(b.district ?? app.district ?? '').trim().slice(0, 80),
+    ssc_result_board: String(b.ssc_result_board ?? '').trim().slice(0, 140),
+    hsc_result_board: String(b.hsc_result_board ?? '').trim().slice(0, 140),
+    graduation_details: String(b.graduation_details ?? '').trim().slice(0, 200),
+    full_address: String(b.full_address ?? '').trim().slice(0, 400),
+    application_data: app
+  };
+  return payload;
+}
+
+app.post('/api/admin/clients', requireAdmin, async (req, res) => {
+  try {
+    const b = req.body || {};
+    const email = String(b.email || b.application_data?.email || '').trim().toLowerCase();
+    if (!email || !email.includes('@')) {
+      return res.status(400).json({ error: 'Valid client email is required.' });
+    }
+
+    let { data: existingProf } = await supabaseAdmin
+      .from('profiles')
+      .select('id')
+      .ilike('email', email)
+      .maybeSingle();
+
+    let userId = existingProf?.id || null;
+    if (!userId) {
+      const { data: createdUser, error: uErr } = await supabaseAdmin.auth.admin.createUser({
+        email,
+        email_confirm: true,
+        user_metadata: {
+          full_name: String(b.full_name ?? b.application_data?.name ?? '').trim()
+        }
+      });
+      if (uErr) {
+        const { data: listed } = await supabaseAdmin.auth.admin.listUsers({ perPage: 1000 });
+        const matched = (listed?.users || []).find(u => String(u.email || '').toLowerCase() === email);
+        if (!matched) throw new Error(uErr.message);
+        userId = matched.id;
+      } else {
+        userId = createdUser.user.id;
+      }
+    }
+
+    const payload = buildClientProfilePayload(b);
+    payload.email = email;
+    if (payload.application_data) payload.application_data.email = email;
+
+    const { data: updated, error } = await supabaseAdmin
+      .from('profiles')
+      .update(payload)
+      .eq('id', userId)
+      .select('*')
+      .single();
+
+    if (error && /application_data/i.test(error.message)) {
+      delete payload.application_data;
+      const retry = await supabaseAdmin.from('profiles').update(payload).eq('id', userId).select('*').single();
+      if (retry.error) throw new Error(retry.error.message);
+      return res.status(201).json({ profile: retry.data });
+    }
+
+    if (error) throw new Error(error.message);
+    res.status(201).json({ profile: updated });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+app.put('/api/admin/clients/:userId', requireAdmin, async (req, res) => {
+  try {
+    const userId = String(req.params.userId || '').trim();
+    if (!userId) return res.status(400).json({ error: 'Invalid client ID.' });
+
+    const payload = buildClientProfilePayload(req.body || {});
+    const { data: updated, error } = await supabaseAdmin
+      .from('profiles')
+      .update(payload)
+      .eq('id', userId)
+      .select('*')
+      .single();
+
+    if (error && /application_data/i.test(error.message)) {
+      delete payload.application_data;
+      const retry = await supabaseAdmin.from('profiles').update(payload).eq('id', userId).select('*').single();
+      if (retry.error) throw new Error(retry.error.message);
+      return res.json({ profile: retry.data });
+    }
+
+    if (error) throw new Error(error.message);
+    res.json({ profile: updated });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+function buildSlotPayload(b = {}, includeKey = true) {
+  const titleBn = String(b.title_bn || '').trim();
+  if (!titleBn) throw new Error('Slot title (Bangla) is required.');
+  const titleEn = String(b.title_en || titleBn).trim();
+  const acceptedKind = b.accepted_kind === 'image' ? 'image' : 'image_pdf';
+  const maxMb = Math.min(5, Math.max(1, Math.round(Number(b.max_mb || 5) || 5)));
+  const targetUserId = b.target_user_id ? String(b.target_user_id).trim() : null;
+
+  const payload = {
+    title_bn: titleBn,
+    title_en: titleEn,
+    description_bn: String(b.description_bn || '').trim(),
+    description_en: String(b.description_en || b.description_bn || '').trim(),
+    accepted_kind: acceptedKind,
+    max_mb: maxMb,
+    target_user_id: targetUserId || null,
+    sort_order: Math.max(0, Math.round(Number(b.sort_order ?? 10) || 0)),
+    is_active: b.is_active !== false
+  };
+
+  if (includeKey) {
+    let rawKey = String(b.slot_key || titleEn || 'custom_doc')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '_')
+      .replace(/^_+|_+$/g, '')
+      .slice(0, 48);
+    if (!/^[a-z0-9_]{2,}$/.test(rawKey)) {
+      rawKey = `slot_${Date.now()}`;
+    } else if (!b.slot_key) {
+      rawKey = `${rawKey}_${String(Date.now()).slice(-4)}`;
+    }
+    payload.slot_key = rawKey.slice(0, 64);
+  }
+  return payload;
+}
+
+app.post('/api/admin/slots', requireAdmin, async (req, res) => {
+  try {
+    const payload = buildSlotPayload(req.body || {}, true);
+    const { data, error } = await supabaseAdmin
+      .from('document_slots')
+      .insert(payload)
+      .select('*')
+      .single();
+
+    if (error) throw new Error(error.message);
+    res.status(201).json({ slot: data });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+app.put('/api/admin/slots/:id', requireAdmin, async (req, res) => {
+  try {
+    const slotId = Number(req.params.id);
+    if (!Number.isInteger(slotId) || slotId <= 0) {
+      return res.status(400).json({ error: 'Invalid slot ID.' });
+    }
+    const payload = buildSlotPayload(req.body || {}, false);
+    const { data, error } = await supabaseAdmin
+      .from('document_slots')
+      .update(payload)
+      .eq('id', slotId)
+      .select('*')
+      .single();
+
+    if (error) throw new Error(error.message);
+    res.json({ slot: data });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+app.delete('/api/admin/slots/:id', requireAdmin, async (req, res) => {
+  try {
+    const slotId = Number(req.params.id);
+    if (!Number.isInteger(slotId) || slotId <= 0) {
+      return res.status(400).json({ error: 'Invalid slot ID.' });
+    }
+    const { error } = await supabaseAdmin
+      .from('document_slots')
+      .delete()
+      .eq('id', slotId);
+
+    if (error) throw new Error(error.message);
+    res.json({ deleted: true, id: slotId });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
   }
 });
 

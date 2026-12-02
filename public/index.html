@@ -619,18 +619,23 @@
 
           <!-- TAB 3: CLIENTS & DOCUMENTS -->
           <section id="tabClients" hidden>
-            <div class="card">
+            <div class="card" style="margin-bottom: 20px;">
               <div class="card-head">
                 <div>
                   <h2>নিবন্ধিত ক্লায়েন্ট ও প্রাইভেট ডকুমেন্ট</h2>
-                  <p>ক্লায়েন্টের প্রোফাইল ও Google Drive ডকুমেন্ট নিরাপদভাবে দেখুন।</p>
+                  <p>যেকোনো ক্লায়েন্টের সম্পূর্ণ সরকারি আবেদন প্রোফাইল তৈরি বা এডিট করুন এবং আপলোড করা ডকুমেন্ট দেখুন।</p>
                 </div>
-                <input
-                  id="clientSearch"
-                  class="search-input"
-                  type="search"
-                  placeholder="Client ID, নাম, মোবাইল বা ইমেইল..."
-                />
+                <div class="btn-row">
+                  <button class="btn btn-primary btn-xs" id="newClientProfileBtn" type="button">
+                    + নতুন ক্লায়েন্ট প্রোফাইল তৈরি
+                  </button>
+                  <input
+                    id="clientSearch"
+                    class="search-input"
+                    type="search"
+                    placeholder="Client ID, নাম, মোবাইল বা ইমেইল..."
+                  />
+                </div>
               </div>
 
               <div class="table-wrap">
@@ -642,14 +647,316 @@
                       <th>ফোন ও জেলা</th>
                       <th>শিক্ষাগত যোগ্যতা</th>
                       <th>প্রাইভেট ডকুমেন্টস</th>
+                      <th>প্রোফাইল</th>
                     </tr>
                   </thead>
                   <tbody id="clientsBody">
                     <tr>
-                      <td colspan="5">লোড হচ্ছে...</td>
+                      <td colspan="6">লোড হচ্ছে...</td>
                     </tr>
                   </tbody>
                 </table>
+              </div>
+            </div>
+
+            <!-- CLIENT FULL APPLICATION PROFILE EDITOR -->
+            <div class="card" id="clientEditorCard" hidden style="margin-bottom: 20px;">
+              <div class="card-head">
+                <div>
+                  <h2 id="clientEditorHeading">ক্লায়েন্টের সম্পূর্ণ প্রোফাইল এডিট করুন</h2>
+                  <p>এখানে পূরণ ও সেভ করলে ক্লায়েন্টের ড্যাশবোর্ডে সাথে সাথে সব তথ্য রেডি হয়ে থাকবে।</p>
+                </div>
+                <button class="btn btn-light btn-xs" id="clientEditorCloseBtn" type="button">✕ বন্ধ করুন</button>
+              </div>
+
+              <form id="clientProfileForm">
+                <input type="hidden" id="cEditUserId" value="" />
+
+                <div class="form-section-title">১. মৌলিক তথ্য (Basic Information)</div>
+                <div class="form-grid three-col">
+                  <div class="field"><label for="cEmail">ক্লায়েন্ট ইমেইল (Google Email) *</label><input id="cEmail" name="email" type="email" required placeholder="client@gmail.com" /></div>
+                  <div class="field"><label for="cName">আবেদনকারীর নাম (English) *</label><input id="cName" name="name" type="text" required placeholder="MD OMAR FARUK" /></div>
+                  <div class="field"><label for="cNameBn">আবেদনকারীর নাম (বাংলা)</label><input id="cNameBn" name="nameBn" type="text" placeholder="বাংলায় নাম" /></div>
+
+                  <div class="field"><label for="cFatherName">পিতার নাম (English)</label><input id="cFatherName" name="fatherName" type="text" /></div>
+                  <div class="field"><label for="cFatherNameBn">পিতার নাম (বাংলা)</label><input id="cFatherNameBn" name="fatherNameBn" type="text" /></div>
+                  <div class="field"><label for="cDob">জন্ম তারিখ (DOB)</label><input id="cDob" name="dob" type="date" /></div>
+
+                  <div class="field"><label for="cMotherName">মাতার নাম (English)</label><input id="cMotherName" name="motherName" type="text" /></div>
+                  <div class="field"><label for="cMotherNameBn">মাতার নাম (বাংলা)</label><input id="cMotherNameBn" name="motherNameBn" type="text" /></div>
+                  <div class="field"><label for="cNationality">জাতীয়তা</label><input id="cNationality" name="nationality" type="text" value="Bangladeshi" /></div>
+
+                  <div class="field">
+                    <label for="cReligion">ধর্ম (Religion)</label>
+                    <select id="cReligion" name="religion">
+                      <option value="">নির্বাচন করুন</option>
+                      <option value="Islam">Islam</option>
+                      <option value="Hinduism">Hinduism</option>
+                      <option value="Christianity">Christianity</option>
+                      <option value="Buddhism">Buddhism</option>
+                      <option value="Other">Other</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="cGender">লিঙ্গ (Gender)</label>
+                    <select id="cGender" name="gender">
+                      <option value="">নির্বাচন করুন</option>
+                      <option value="Male">Male / পুরুষ</option>
+                      <option value="Female">Female / নারী</option>
+                      <option value="Other">Other / অন্যান্য</option>
+                    </select>
+                  </div>
+                  <div class="field"><label for="cNid">National ID (NID)</label><input id="cNid" name="nid" type="text" /></div>
+
+                  <div class="field"><label for="cBirthReg">Birth Registration</label><input id="cBirthReg" name="birthReg" type="text" /></div>
+                  <div class="field"><label for="cPassport">Passport ID</label><input id="cPassport" name="passport" type="text" /></div>
+                  <div class="field">
+                    <label for="cMarital">বৈবাহিক অবস্থা</label>
+                    <select id="cMarital" name="maritalStatus">
+                      <option value="">নির্বাচন করুন</option>
+                      <option value="Single">Single</option>
+                      <option value="Married">Married</option>
+                      <option value="Divorced">Divorced</option>
+                      <option value="Widowed">Widowed</option>
+                    </select>
+                  </div>
+
+                  <div class="field"><label for="cSpouse">স্বামী/স্ত্রীর নাম</label><input id="cSpouse" name="spouseName" type="text" /></div>
+                  <div class="field"><label for="cPhone">মোবাইল নম্বর *</label><input id="cPhone" name="phone" type="text" required /></div>
+                  <div class="field"><label for="cConfirmPhone">বিকল্প মোবাইল</label><input id="cConfirmPhone" name="confirmPhone" type="text" /></div>
+
+                  <div class="field">
+                    <label for="cQuota">কোটা (Quota)</label>
+                    <select id="cQuota" name="quota">
+                      <option value="">নির্বাচন করুন</option>
+                      <option value="Non-Quota">Non-Quota / সাধারণ</option>
+                      <option value="Freedom Fighter Child/Grandchild">Freedom Fighter Child / Grandchild</option>
+                      <option value="Physically Handicapped">Physically Handicapped</option>
+                      <option value="Ethnic Minority">Ethnic Minority</option>
+                      <option value="Ansar-VDP">Ansar-VDP</option>
+                      <option value="Orphan">Orphan</option>
+                      <option value="Other">Other</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="cDeptStatus">বিভাগীয় অবস্থা</label>
+                    <select id="cDeptStatus" name="deptStatus">
+                      <option value="">নির্বাচন করুন</option>
+                      <option value="None">None / সাধারণ প্রার্থী</option>
+                      <option value="Govt. Employee">Govt. Employee</option>
+                      <option value="Autonomous">Autonomous / Semi-Govt</option>
+                      <option value="Departmental Candidate">Departmental Candidate</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="cEducation">সর্বোচ্চ শিক্ষাগত যোগ্যতা</label>
+                    <select id="cEducation" name="education">
+                      <option value="">নির্বাচন করুন</option>
+                      <option>SSC</option>
+                      <option>HSC</option>
+                      <option>Diploma</option>
+                      <option>Honours</option>
+                      <option>Masters</option>
+                      <option>Other</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="form-section-title">২. বর্তমান ও স্থায়ী ঠিকানা</div>
+                <div class="address-split-grid">
+                  <div class="address-subcard">
+                    <div class="address-subcard-head"><b>বর্তমান ঠিকানা (Present)</b></div>
+                    <div class="form-grid">
+                      <div class="field"><label>Care Of</label><input name="presentCareOf" type="text" /></div>
+                      <div class="field"><label>District</label><input name="district" type="text" /></div>
+                      <div class="field full"><label>Village / Road / House / Flat</label><input name="presentVillage" type="text" /></div>
+                      <div class="field"><label>Upazila / P.S.</label><input name="presentUpazila" type="text" /></div>
+                      <div class="field"><label>Post Office</label><input name="presentPostOffice" type="text" /></div>
+                      <div class="field"><label>Post Code</label><input name="presentPostCode" type="text" /></div>
+                    </div>
+                  </div>
+                  <div class="address-subcard">
+                    <div class="address-subcard-head">
+                      <b>স্থায়ী ঠিকানা (Permanent)</b>
+                      <label class="inline-check-label">
+                        <input type="checkbox" name="sameAsPresent" id="cSameAsPresent" />
+                        <span>বর্তমান ঠিকানার মতো</span>
+                      </label>
+                    </div>
+                    <div class="form-grid">
+                      <div class="field"><label>Care Of</label><input name="permCareOf" type="text" /></div>
+                      <div class="field"><label>District</label><input name="permDistrict" type="text" /></div>
+                      <div class="field full"><label>Village / Road / House / Flat</label><input name="permVillage" type="text" /></div>
+                      <div class="field"><label>Upazila / P.S.</label><input name="permUpazila" type="text" /></div>
+                      <div class="field"><label>Post Office</label><input name="permPostOffice" type="text" /></div>
+                      <div class="field"><label>Post Code</label><input name="permPostCode" type="text" /></div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="form-section-title">৩. শিক্ষাগত যোগ্যতা (SSC, HSC, Graduation, Masters)</div>
+                <div class="section-sub-head"><span>SSC / Equivalent</span></div>
+                <div class="form-grid three-col">
+                  <div class="field"><label>Examination</label><input name="sscExam" type="text" placeholder="S.S.C / Dakhil" /></div>
+                  <div class="field"><label>Board</label><input name="sscBoard" type="text" /></div>
+                  <div class="field"><label>Roll No</label><input name="sscRoll" type="text" /></div>
+                  <div class="field"><label>Result</label><input name="sscResultOnly" type="text" placeholder="GPA 5.00" /></div>
+                  <div class="field"><label>Group</label><input name="sscGroup" type="text" /></div>
+                  <div class="field"><label>Passing Year</label><input name="sscYear" type="text" /></div>
+                </div>
+
+                <div class="section-sub-head"><span>HSC / Equivalent</span></div>
+                <div class="form-grid three-col">
+                  <div class="field"><label>Examination</label><input name="hscExam" type="text" placeholder="H.S.C / Alim" /></div>
+                  <div class="field"><label>Board</label><input name="hscBoard" type="text" /></div>
+                  <div class="field"><label>Roll No</label><input name="hscRoll" type="text" /></div>
+                  <div class="field"><label>Result</label><input name="hscResultOnly" type="text" placeholder="GPA 5.00" /></div>
+                  <div class="field"><label>Group</label><input name="hscGroup" type="text" /></div>
+                  <div class="field"><label>Passing Year</label><input name="hscYear" type="text" /></div>
+                </div>
+
+                <div class="section-sub-head"><span>Graduation / Equivalent</span></div>
+                <div class="form-grid three-col">
+                  <div class="field"><label>Examination</label><input name="gradExam" type="text" placeholder="B.Sc / BBA / Honours" /></div>
+                  <div class="field"><label>Subject / Degree</label><input name="gradSubject" type="text" /></div>
+                  <div class="field"><label>University / Institute</label><input name="gradUniversity" type="text" /></div>
+                  <div class="field"><label>Result</label><input name="gradResult" type="text" /></div>
+                  <div class="field"><label>Passing Year</label><input name="gradYear" type="text" /></div>
+                  <div class="field"><label>Course Duration</label><input name="gradDuration" type="text" /></div>
+                </div>
+
+                <div class="section-sub-head">
+                  <span>Masters / Equivalent</span>
+                  <label class="inline-check-label">
+                    <input type="checkbox" name="mastersApplicable" id="cMastersChk" />
+                    <span>Masters প্রযোজ্য</span>
+                  </label>
+                </div>
+                <div class="form-grid three-col" id="cMastersWrap" hidden>
+                  <div class="field"><label>Examination</label><input name="mastersExam" type="text" /></div>
+                  <div class="field"><label>Subject / Degree</label><input name="mastersSubject" type="text" /></div>
+                  <div class="field"><label>University / Institute</label><input name="mastersUniversity" type="text" /></div>
+                  <div class="field"><label>Result</label><input name="mastersResult" type="text" /></div>
+                  <div class="field"><label>Passing Year</label><input name="mastersYear" type="text" /></div>
+                  <div class="field"><label>Course Duration</label><input name="mastersDuration" type="text" /></div>
+                </div>
+
+                <div class="section-sub-head">
+                  <span>৪. চাকরির অভিজ্ঞতা ও অন্যান্য দক্ষতা</span>
+                  <label class="inline-check-label">
+                    <input type="checkbox" name="expApplicable" id="cExpChk" />
+                    <span>অভিজ্ঞতা প্রযোজ্য</span>
+                  </label>
+                </div>
+                <div class="form-grid three-col" id="cExpWrap" hidden style="margin-bottom: 12px;">
+                  <div class="field"><label>Employed On</label><input name="expEmployedOn" type="text" /></div>
+                  <div class="field"><label>Organization</label><input name="expOrganization" type="text" /></div>
+                  <div class="field"><label>Designation</label><input name="expDesignation" type="text" /></div>
+                  <div class="field"><label>Office Address</label><input name="expAddress" type="text" /></div>
+                  <div class="field"><label>From Date</label><input name="expFrom" type="date" /></div>
+                  <div class="field"><label>To Date</label><input name="expTo" type="date" /></div>
+                  <div class="field full"><label>Job Description</label><textarea name="expDescription" rows="2"></textarea></div>
+                </div>
+                <div class="form-grid three-col">
+                  <div class="field"><label>Typing Speed</label><input name="typingSpeed" type="text" /></div>
+                  <div class="field"><label>Steno Speed</label><input name="stenoSpeed" type="text" /></div>
+                  <div class="field"><label>Computer Skills</label><input name="computerSkill" type="text" /></div>
+                  <div class="field full"><label>Extra Notes</label><textarea name="extraNotes" rows="2"></textarea></div>
+                </div>
+
+                <div class="form-actions">
+                  <span class="status-toast" id="clientFormMsg"></span>
+                  <div class="btn-row">
+                    <button class="btn btn-light btn-xs" id="clientEditorCancelBtn" type="button">বাতিল</button>
+                    <button class="btn btn-primary" id="clientFormSubmitBtn" type="submit">ক্লায়েন্ট প্রোফাইল সেভ করুন</button>
+                  </div>
+                </div>
+              </form>
+            </div>
+
+            <!-- DYNAMIC UPLOAD SLOTS MANAGER -->
+            <div class="workspace">
+              <div class="card">
+                <div class="card-head">
+                  <div>
+                    <h2 id="slotFormHeading">নতুন ছবি / ডকুমেন্ট আপলোড অপশন যোগ করুন</h2>
+                    <p>ক্লায়েন্টের পোর্টালে ৩টির বেশি ছবি বা কাগজ আপলোডের অপশন তৈরি করুন।</p>
+                  </div>
+                  <button class="btn btn-light btn-xs" id="slotFormResetBtn" type="button">+ নতুন অপশন</button>
+                </div>
+
+                <form id="slotForm">
+                  <input type="hidden" id="slotEditingId" value="" />
+                  <div class="form-grid">
+                    <div class="field">
+                      <label for="slTitleBn">অপশনের নাম (বাংলা) *</label>
+                      <input id="slTitleBn" type="text" required placeholder="যেমন: স্বাক্ষর (৩০০×৮০ ছবি)" />
+                    </div>
+                    <div class="field">
+                      <label for="slTitleEn">Option Title (English)</label>
+                      <input id="slTitleEn" type="text" placeholder="e.g. Signature (300x80 Photo)" />
+                    </div>
+                    <div class="field">
+                      <label for="slDescBn">নির্দেশনা (বাংলা)</label>
+                      <textarea id="slDescBn" rows="2" placeholder="ক্লায়েন্ট কী ধরনের ছবি বা ফাইল আপলোড করবে..."></textarea>
+                    </div>
+                    <div class="field">
+                      <label for="slDescEn">Description (English)</label>
+                      <textarea id="slDescEn" rows="2" placeholder="Clear signature on white paper..."></textarea>
+                    </div>
+                    <div class="field">
+                      <label for="slKind">ফাইলের ধরন *</label>
+                      <select id="slKind">
+                        <option value="image_pdf">ছবি ও PDF (JPG/PNG/WEBP/PDF)</option>
+                        <option value="image">শুধুমাত্র ছবি (JPG/PNG/WEBP)</option>
+                      </select>
+                    </div>
+                    <div class="field">
+                      <label for="slMaxMb">সর্বোচ্চ সাইজ (MB)</label>
+                      <select id="slMaxMb">
+                        <option value="5">5 MB</option>
+                        <option value="3">3 MB</option>
+                        <option value="2">2 MB</option>
+                        <option value="1">1 MB</option>
+                      </select>
+                    </div>
+                    <div class="field">
+                      <label for="slTargetUser">কার জন্য দেখাবে?</label>
+                      <select id="slTargetUser">
+                        <option value="">সকল ক্লায়েন্ট (All Clients)</option>
+                      </select>
+                    </div>
+                    <div class="field">
+                      <label for="slSortOrder">সিরিয়াল (Sort Order)</label>
+                      <input id="slSortOrder" type="number" min="0" step="1" value="10" />
+                    </div>
+                    <div class="field full">
+                      <label class="toggle-row">
+                        <input id="slIsActive" type="checkbox" checked />
+                        <span>ক্লায়েন্ট ড্যাশবোর্ডে সক্রিয় রাখুন (Active)</span>
+                      </label>
+                    </div>
+                  </div>
+                  <div class="form-actions">
+                    <span class="status-toast" id="slotFormMsg"></span>
+                    <div class="btn-row">
+                      <button class="btn btn-light btn-xs" id="slotFormCancelBtn" type="button" hidden>এডিট বাতিল</button>
+                      <button class="btn btn-primary" id="slotFormSubmitBtn" type="submit">আপলোড অপশন সেভ করুন</button>
+                    </div>
+                  </div>
+                </form>
+              </div>
+
+              <div class="card">
+                <div class="card-head">
+                  <div>
+                    <h2>বর্তমান আপলোড অপশনসমূহ</h2>
+                    <p>এখানে থাকা সক্রিয় অপশনগুলো ক্লায়েন্টের ডকুমেন্ট ভল্টে দেখাবে।</p>
+                  </div>
+                </div>
+                <div class="jobs-list" id="slotsList">
+                  <div class="empty-msg">লোড হচ্ছে...</div>
+                </div>
               </div>
             </div>
           </section>
@@ -657,6 +964,6 @@
       </main>
     </div>
 
-    <script src="app.js?v=20261202b"></script>
+    <script src="app.js?v=20261202c"></script>
   </body>
 </html>
