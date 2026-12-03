@@ -11,7 +11,7 @@
       href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="style.css?v=20261203a" />
+    <link rel="stylesheet" href="style.css?v=20261203b" />
   </head>
   <body>
     <header class="header">
@@ -157,6 +157,9 @@
               </button>
               <button class="tab-btn" type="button" data-tab="reviews">
                 রিভিউ ও লগ (Reviews & Logs)
+              </button>
+              <button class="tab-btn" type="button" data-tab="promos">
+                প্রোমো কোড (Promo Codes)
               </button>
             </div>
             <span class="status-toast" id="globalToast"></span>
@@ -1111,6 +1114,86 @@
               </div>
             </div>
           </section>
+
+          <!-- TAB 6: PROMO CODES -->
+          <section id="tabPromos" hidden>
+            <div class="workspace">
+              <div class="card">
+                <div class="card-head">
+                  <div>
+                    <h2 id="promoFormHeading">নতুন ডিসকাউন্ট প্রোমো কোড তৈরি করুন</h2>
+                    <p>গ্রাহকরা পেমেন্ট গেটওয়েতে এই কোড ব্যবহার করে তাৎক্ষণিক ডিসকাউন্ট পাবে।</p>
+                  </div>
+                  <button class="btn btn-light btn-xs" id="promoFormResetBtn" type="button">+ নতুন কোড</button>
+                </div>
+                <form id="promoForm">
+                  <input type="hidden" id="promoEditingId" value="" />
+                  <div class="form-grid">
+                    <div class="field">
+                      <label for="pCode">প্রোমো কোড (Promo Code) *</label>
+                      <input id="pCode" required placeholder="যেমন: SAVE20 বা WELCOME50" style="text-transform:uppercase;" />
+                    </div>
+                    <div class="field">
+                      <label for="pType">ডিসকাউন্ট ধরন *</label>
+                      <select id="pType">
+                        <option value="fixed">নির্দিষ্ট টাকা (Fixed ৳)</option>
+                        <option value="percent">শতাংশ (Percent %)</option>
+                      </select>
+                    </div>
+                    <div class="field">
+                      <label for="pValue">ডিসকাউন্টের পরিমাণ *</label>
+                      <input id="pValue" type="number" min="1" required placeholder="যেমন: 30 (টাকা বা %)" />
+                    </div>
+                    <div class="field">
+                      <label for="pMaxDiscount">সর্বোচ্চ ছাড় (৳, ঐচ্ছিক % এর জন্য)</label>
+                      <input id="pMaxDiscount" type="number" min="1" placeholder="যেমন: 100" />
+                    </div>
+                    <div class="field">
+                      <label for="pMinOrder">ন্যূনতম অর্ডার (৳)</label>
+                      <input id="pMinOrder" type="number" min="0" value="0" placeholder="0" />
+                    </div>
+                    <div class="field">
+                      <label for="pUsageLimit">সর্বোচ্চ ব্যবহার সীমা (ঐচ্ছিক)</label>
+                      <input id="pUsageLimit" type="number" min="1" placeholder="ফাঁকা রাখলে আনলিমিটেড" />
+                    </div>
+                    <div class="field">
+                      <label for="pExpiresAt">মেয়াদ শেষের তারিখ (ঐচ্ছিক)</label>
+                      <input id="pExpiresAt" type="datetime-local" />
+                    </div>
+                    <div class="field">
+                      <label class="toggle-row" style="margin-top:22px;">
+                        <input id="pIsActive" type="checkbox" checked />
+                        <span>সক্রিয় রাখুন (Active)</span>
+                      </label>
+                    </div>
+                    <div class="field full">
+                      <label for="pDesc">বিবরণ / নোট (ঐচ্ছিক)</label>
+                      <input id="pDesc" placeholder="যেমন: নতুন ক্লায়েন্ট স্পেশাল ডিসকাউন্ট" />
+                    </div>
+                  </div>
+                  <div class="form-actions">
+                    <span class="status-toast" id="promoFormMsg"></span>
+                    <div class="btn-row">
+                      <button class="btn btn-light btn-xs" id="promoFormCancelBtn" type="button" hidden>বাতিল</button>
+                      <button class="btn btn-primary" id="promoFormSubmitBtn" type="submit">প্রোমো কোড সেভ করুন</button>
+                    </div>
+                  </div>
+                </form>
+              </div>
+
+              <div class="card">
+                <div class="card-head">
+                  <div>
+                    <h2>সব ডিসকাউন্ট প্রোমো কোড</h2>
+                    <p>এখান থেকে যেকোনো প্রোমো কোড সক্রিয়, বন্ধ বা ডিলিট করুন।</p>
+                  </div>
+                </div>
+                <div class="jobs-list" id="promoCodesList">
+                  <div class="empty-msg">লোড হচ্ছে...</div>
+                </div>
+              </div>
+            </div>
+          </section>
         </div>
       </main>
     </div>
@@ -1179,6 +1262,6 @@
       </div>
     </div>
 
-    <script src="app.js?v=20261203a"></script>
+    <script src="app.js?v=20261203b"></script>
   </body>
 </html>

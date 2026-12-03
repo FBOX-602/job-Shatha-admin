@@ -481,7 +481,8 @@ app.get('/api/admin/overview', requireAdmin, async (req, res) => {
       delivRes,
       reviewsRes,
       sheetLogsRes,
-      actLogsRes
+      actLogsRes,
+      promosRes
     ] = await Promise.all([
       supabaseAdmin.from('job_circulars').select('*').order('id', { ascending: false }),
       supabaseAdmin
@@ -510,7 +511,8 @@ app.get('/api/admin/overview', requireAdmin, async (req, res) => {
         .select('id, application_id, order_id, user_id, portal_url, app_user_id, pin_encrypted, password_encrypted, tracking_number, payment_ref, submitted_date, instructions, confirmation_doc_id, delivered_at, updated_at'),
       supabaseAdmin.from('service_reviews').select('*').order('created_at', { ascending: false }),
       supabaseAdmin.from('google_sheets_sync_logs').select('*').order('created_at', { ascending: false }).limit(80),
-      supabaseAdmin.from('admin_activity_logs').select('*').order('created_at', { ascending: false }).limit(80)
+      supabaseAdmin.from('admin_activity_logs').select('*').order('created_at', { ascending: false }).limit(80),
+      supabaseAdmin.from('promo_codes').select('*').order('created_at', { ascending: false })
     ]);
 
     const deliveriesSanitized = (delivRes?.data || []).map(d => ({
@@ -551,7 +553,8 @@ app.get('/api/admin/overview', requireAdmin, async (req, res) => {
       deliveries: delivRes?.error ? [] : deliveriesSanitized,
       reviews: reviewsRes?.error ? [] : (reviewsRes.data || []),
       sheetSyncLogs: sheetLogsRes?.error ? [] : (sheetLogsRes.data || []),
-      activityLogs: actLogsRes?.error ? [] : (actLogsRes.data || [])
+      activityLogs: actLogsRes?.error ? [] : (actLogsRes.data || []),
+      promoCodes: promosRes?.error ? [] : (promosRes.data || [])
     });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -1171,6 +1174,93 @@ app.patch('/api/admin/reviews/:id', requireAdmin, async (req, res) => {
     if (error) throw new Error(error.message);
     await safeInsertActivityLog(req.adminUser, 'moderate_review', 'service_reviews', revId, patch);
     res.json({ review: updated });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+function buildPromoPayload(b = {}) {
+  const code = String(b.code || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 32);
+  if (!code || code.length < 2) {
+    throw new Error('Promo code must be at least 2 alphanumeric characters (e.g. SAVE20).');
+  }
+  const discountType = b.discount_type === 'percent' ? 'percent' : 'fixed';
+  const rawVal = Math.round(Number(b.discount_value || 0));
+  if (!Number.isFinite(rawVal) || rawVal <= 0) {
+    throw new Error('Discount value must be greater than 0.');
+  }
+  const discountValue = discountType === 'percent' ? Math.min(100, rawVal) : rawVal;
+  const maxDiscount = b.max_discount ? Math.max(1, Math.round(Number(b.max_discount))) : null;
+  const minOrder = Math.max(0, Math.round(Number(b.min_order_amount || 0)));
+  const usageLimit = b.usage_limit ? Math.max(1, Math.round(Number(b.usage_limit))) : null;
+  const expiresAt = b.expires_at ? new Date(b.expires_at).toISOString() : null;
+
+  return {
+    code,
+    description: String(b.description || '').trim().slice(0, 200),
+    discount_type: discountType,
+    discount_value: discountValue,
+    max_discount: discountType === 'percent' ? maxDiscount : null,
+    min_order_amount: minOrder,
+    usage_limit: usageLimit,
+    expires_at: expiresAt,
+    is_active: b.is_active !== false
+  };
+}
+
+app.post('/api/admin/promos', requireAdmin, async (req, res) => {
+  try {
+    const payload = buildPromoPayload(req.body || {});
+    const { data, error } = await supabaseAdmin
+      .from('promo_codes')
+      .insert(payload)
+      .select('*')
+      .single();
+
+    if (error) throw new Error(error.message);
+    await safeInsertActivityLog(req.adminUser, 'create_promo', 'promo_codes', data.id, { code: data.code });
+    res.status(201).json({ promo: data });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+app.put('/api/admin/promos/:id', requireAdmin, async (req, res) => {
+  try {
+    const promoId = Number(req.params.id);
+    if (!Number.isInteger(promoId) || promoId <= 0) {
+      return res.status(400).json({ error: 'Invalid promo ID.' });
+    }
+    const payload = buildPromoPayload(req.body || {});
+    const { data, error } = await supabaseAdmin
+      .from('promo_codes')
+      .update(payload)
+      .eq('id', promoId)
+      .select('*')
+      .single();
+
+    if (error) throw new Error(error.message);
+    await safeInsertActivityLog(req.adminUser, 'update_promo', 'promo_codes', promoId, { code: data.code });
+    res.json({ promo: data });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+app.delete('/api/admin/promos/:id', requireAdmin, async (req, res) => {
+  try {
+    const promoId = Number(req.params.id);
+    if (!Number.isInteger(promoId) || promoId <= 0) {
+      return res.status(400).json({ error: 'Invalid promo ID.' });
+    }
+    const { error } = await supabaseAdmin
+      .from('promo_codes')
+      .delete()
+      .eq('id', promoId);
+
+    if (error) throw new Error(error.message);
+    await safeInsertActivityLog(req.adminUser, 'delete_promo', 'promo_codes', promoId);
+    res.json({ deleted: true, id: promoId });
   } catch (err) {
     res.status(400).json({ error: err.message });
   }

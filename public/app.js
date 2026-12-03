@@ -19,12 +19,14 @@ const state = {
     deliveries: [],
     reviews: [],
     sheetSyncLogs: [],
-    activityLogs: []
+    activityLogs: [],
+    promoCodes: []
   },
   editingJobId: null,
   editingServiceId: null,
   editingClientId: null,
   editingSlotId: null,
+  editingPromoId: null,
   selectedOrderId: null
 };
 
@@ -120,6 +122,7 @@ function switchTab(tabName) {
   $('#tabOrders').hidden = tabName !== 'orders';
   $('#tabClients').hidden = tabName !== 'clients';
   if ($('#tabReviews')) $('#tabReviews').hidden = tabName !== 'reviews';
+  if ($('#tabPromos')) $('#tabPromos').hidden = tabName !== 'promos';
 }
 
 function categoryLabel(cat) {
@@ -402,7 +405,7 @@ function renderOrdersTable() {
           </td>
           <td>
             <div>${esc(itemNames || '-')}</div>
-            <small>মোট: <strong>৳${Number(order.amount || 0)}</strong>${orderApps.length ? ` • ${orderApps.length} আবেদন` : ''}</small>
+            <small>মোট: <strong>৳${Number(order.amount || 0)}</strong>${order.promo_code ? ` <span class="badge-active">Promo: ${esc(order.promo_code)} (-৳${Number(order.discount_amount || 0)})</span>` : ''}${orderApps.length ? ` • ${orderApps.length} আবেদন` : ''}</small>
           </td>
           <td>
             <strong>${esc(order.payment_method || '-')}</strong><br />
@@ -614,6 +617,7 @@ async function loadOverview() {
     renderSlotTargetOptions();
     renderSlotsList();
     renderReviewsAndLogs();
+    renderPromoCodesList();
     setToast(`আপডেটেড • ${new Date().toLocaleTimeString('en-GB')}`);
   } catch (err) {
     if (err.status === 401) {
@@ -872,6 +876,25 @@ function bindEvents() {
   $('#sheetSyncLogsList')?.addEventListener('click', e => {
     const retryBtn = e.target.closest('[data-retry-sheet-order]');
     if (retryBtn) retrySheetForOrder(retryBtn.dataset.retrySheetOrder, retryBtn);
+  });
+
+  $('#promoForm')?.addEventListener('submit', handlePromoFormSubmit);
+  $('#promoFormResetBtn')?.addEventListener('click', () => populatePromoForm(null));
+  $('#promoFormCancelBtn')?.addEventListener('click', () => populatePromoForm(null));
+  $('#promoCodesList')?.addEventListener('click', e => {
+    const editBtn = e.target.closest('[data-promo-edit]');
+    if (editBtn) {
+      const p = (state.overview.promoCodes || []).find(x => Number(x.id) === Number(editBtn.dataset.promoEdit));
+      if (p) populatePromoForm(p);
+      return;
+    }
+    const togBtn = e.target.closest('[data-promo-toggle]');
+    if (togBtn) {
+      handleTogglePromoActive(Number(togBtn.dataset.promoToggle));
+      return;
+    }
+    const delBtn = e.target.closest('[data-promo-delete]');
+    if (delBtn) handleDeletePromo(Number(delBtn.dataset.promoDelete));
   });
 
   $('#clientsBody')?.addEventListener('click', e => {
@@ -1755,6 +1778,118 @@ async function handleReviewSave(revId, btn) {
     setToast(err.message, true);
   } finally {
     btn.disabled = false;
+  }
+}
+
+function renderPromoCodesList() {
+  const wrap = $('#promoCodesList');
+  if (!wrap) return;
+  const list = state.overview.promoCodes || [];
+  if (!list.length) {
+    wrap.innerHTML = `<div class="empty-msg">কোনো প্রোমো কোড তৈরি করা হয়নি।</div>`;
+    return;
+  }
+  wrap.innerHTML = list.map(p => {
+    const discLabel = p.discount_type === 'percent'
+      ? `${p.discount_value}% ছাড়${p.max_discount ? ` (সর্বোচ্চ ৳${p.max_discount})` : ''}`
+      : `৳${p.discount_value} ছাড়`;
+    const usageLabel = p.usage_limit ? `${p.used_count || 0}/${p.usage_limit} ব্যবহৃত` : `${p.used_count || 0} বার ব্যবহৃত`;
+    const expLabel = p.expires_at ? ` • মেয়াদ: ${new Date(p.expires_at).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' })}` : '';
+    return `
+      <article class="job-item">
+        <div>
+          <strong>${esc(p.code)}</strong>
+          <span class="${p.is_active === false ? 'badge-draft' : 'badge-active'}">${p.is_active === false ? 'বন্ধ' : 'সক্রিয়'}</span>
+          <div style="font-size:12.5px;margin-top:3px;">${esc(discLabel)} • ন্যূনতম অর্ডার ৳${Number(p.min_order_amount || 0)} • ${esc(usageLabel)}${esc(expLabel)}</div>
+          ${p.description ? `<div style="font-size:11.5px;color:#5a695f;">${esc(p.description)}</div>` : ''}
+        </div>
+        <div class="job-actions">
+          <button type="button" class="btn btn-primary btn-xs" data-promo-edit="${p.id}">এডিট</button>
+          <button type="button" class="btn btn-light btn-xs" data-promo-toggle="${p.id}">${p.is_active === false ? 'চালু করুন' : 'বন্ধ করুন'}</button>
+          <button type="button" class="btn btn-danger-ghost btn-xs" data-promo-delete="${p.id}">ডিলিট</button>
+        </div>
+      </article>
+    `;
+  }).join('');
+}
+
+function populatePromoForm(p) {
+  state.editingPromoId = p ? p.id : null;
+  $('#promoEditingId').value = p ? String(p.id) : '';
+  $('#promoFormHeading').textContent = p ? `প্রোমো কোড এডিট (${p.code})` : 'নতুন ডিসকাউন্ট প্রোমো কোড তৈরি করুন';
+  $('#promoFormSubmitBtn').textContent = p ? 'পরিবর্তন সেভ করুন' : 'প্রোমো কোড সেভ করুন';
+  $('#promoFormCancelBtn').hidden = !p;
+  $('#pCode').value = p?.code || '';
+  $('#pType').value = p?.discount_type || 'fixed';
+  $('#pValue').value = p?.discount_value ? String(p.discount_value) : '';
+  $('#pMaxDiscount').value = p?.max_discount ? String(p.max_discount) : '';
+  $('#pMinOrder').value = p?.min_order_amount !== undefined ? String(p.min_order_amount) : '0';
+  $('#pUsageLimit').value = p?.usage_limit ? String(p.usage_limit) : '';
+  $('#pExpiresAt').value = p?.expires_at ? new Date(p.expires_at).toISOString().slice(0, 16) : '';
+  $('#pIsActive').checked = p ? p.is_active !== false : true;
+  $('#pDesc').value = p?.description || '';
+  if ($('#promoFormMsg')) $('#promoFormMsg').textContent = '';
+}
+
+async function handlePromoFormSubmit(e) {
+  e.preventDefault();
+  const payload = {
+    code: $('#pCode').value.trim().toUpperCase(),
+    discount_type: $('#pType').value,
+    discount_value: Number($('#pValue').value || 0),
+    max_discount: $('#pMaxDiscount').value ? Number($('#pMaxDiscount').value) : null,
+    min_order_amount: Number($('#pMinOrder').value || 0),
+    usage_limit: $('#pUsageLimit').value ? Number($('#pUsageLimit').value) : null,
+    expires_at: $('#pExpiresAt').value || null,
+    is_active: $('#pIsActive').checked,
+    description: $('#pDesc').value.trim()
+  };
+  const editingId = $('#promoEditingId').value;
+  const btn = $('#promoFormSubmitBtn');
+  btn.disabled = true;
+  try {
+    if (editingId) {
+      await apiJson(`/api/admin/promos/${editingId}`, { method: 'PUT', body: JSON.stringify(payload) });
+      setToast('প্রোমো কোড আপডেট হয়েছে।');
+    } else {
+      await apiJson('/api/admin/promos', { method: 'POST', body: JSON.stringify(payload) });
+      setToast('নতুন প্রোমো কোড তৈরি হয়েছে।');
+    }
+    populatePromoForm(null);
+    await loadOverview();
+  } catch (err) {
+    if ($('#promoFormMsg')) $('#promoFormMsg').textContent = err.message;
+    setToast(err.message, true);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function handleTogglePromoActive(promoId) {
+  const p = (state.overview.promoCodes || []).find(x => Number(x.id) === Number(promoId));
+  if (!p) return;
+  try {
+    await apiJson(`/api/admin/promos/${promoId}`, {
+      method: 'PUT',
+      body: JSON.stringify({ ...p, is_active: p.is_active === false })
+    });
+    setToast(p.is_active === false ? 'প্রোমো কোড চালু হয়েছে।' : 'প্রোমো কোড বন্ধ করা হয়েছে।');
+    await loadOverview();
+  } catch (err) {
+    setToast(err.message, true);
+  }
+}
+
+async function handleDeletePromo(promoId) {
+  const p = (state.overview.promoCodes || []).find(x => Number(x.id) === Number(promoId));
+  if (!p || !window.confirm(`"${p.code}" প্রোমো কোডটি ডিলিট করবেন?`)) return;
+  try {
+    await apiJson(`/api/admin/promos/${promoId}`, { method: 'DELETE' });
+    if (Number(state.editingPromoId) === Number(promoId)) populatePromoForm(null);
+    setToast('প্রোমো কোড ডিলিট হয়েছে।');
+    await loadOverview();
+  } catch (err) {
+    setToast(err.message, true);
   }
 }
 
