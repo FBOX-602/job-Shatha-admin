@@ -11,7 +11,7 @@
       href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="style.css?v=20261202b" />
+    <link rel="stylesheet" href="style.css?v=20261203a" />
   </head>
   <body>
     <header class="header">
@@ -154,6 +154,9 @@
               </button>
               <button class="tab-btn" type="button" data-tab="clients">
                 ক্লায়েন্ট ও ডকুমেন্ট (Clients)
+              </button>
+              <button class="tab-btn" type="button" data-tab="reviews">
+                রিভিউ ও লগ (Reviews & Logs)
               </button>
             </div>
             <span class="status-toast" id="globalToast"></span>
@@ -507,6 +510,51 @@
                     </div>
                   </div>
 
+                  <div class="form-section-title">২খ. ডিজিটাল সার্ভিস কনফিগারেশন (Category, Delivery & Requirements)</div>
+                  <div class="form-grid">
+                    <div class="field">
+                      <label for="sCategory">সার্ভিস ক্যাটাগরি</label>
+                      <select id="sCategory">
+                        <option value="govt_jobs">সরকারি চাকরি (Govt Jobs)</option>
+                        <option value="private_jobs">বেসরকারি চাকরি (Private Jobs)</option>
+                        <option value="admission">ভর্তি আবেদন (Admissions)</option>
+                        <option value="cv_resume">সিভি ও রিজিউমি (CV & Resume)</option>
+                        <option value="photo_pdf">ছবি, স্বাক্ষর ও PDF (Photo & PDF)</option>
+                        <option value="other_digital">অন্যান্য ডিজিটাল সেবা (Other Digital)</option>
+                      </select>
+                    </div>
+                    <div class="field">
+                      <label class="toggle-row" style="margin-top:22px;">
+                        <input id="sIsAvailable" type="checkbox" checked />
+                        <span>অর্ডার গ্রহণ চালু (Available)</span>
+                      </label>
+                    </div>
+                    <div class="field">
+                      <label for="sDeliveryTime">ডেলিভারি সময় (বাংলা)</label>
+                      <input id="sDeliveryTime" type="text" placeholder="যেমন: ২–৬ ঘণ্টার মধ্যে" />
+                    </div>
+                    <div class="field">
+                      <label for="sDeliveryTimeEn">Delivery Time (English)</label>
+                      <input id="sDeliveryTimeEn" type="text" placeholder="e.g. Within 2–6 hours" />
+                    </div>
+                    <div class="field">
+                      <label for="sInstructionsBn">গুরুত্বপূর্ণ নির্দেশনা (বাংলা)</label>
+                      <textarea id="sInstructionsBn" rows="2" placeholder="ক্লায়েন্ট অর্ডার ফর্মে যা দেখবে..."></textarea>
+                    </div>
+                    <div class="field">
+                      <label for="sInstructionsEn">Instructions (English)</label>
+                      <textarea id="sInstructionsEn" rows="2" placeholder="Important note on request form..."></textarea>
+                    </div>
+                    <div class="field">
+                      <label for="sRequiredFields">অনলাইন ফর্মের প্রয়োজনীয় তথ্য <span>(প্রতি লাইনে ১টি ফিল্ড)</span></label>
+                      <textarea id="sRequiredFields" rows="2" placeholder="পদের নাম / প্রতিষ্ঠান&#10;সার্কুলার লিংক বা তারিখ"></textarea>
+                    </div>
+                    <div class="field">
+                      <label for="sRequiredDocs">প্রয়োজনীয় ডকুমেন্টস <span>(প্রতি লাইনে ১টি ডকুমেন্ট)</span></label>
+                      <textarea id="sRequiredDocs" rows="2" placeholder="সদ্য তোলা ছবি ও স্বাক্ষর&#10;NID ও সনদপত্র"></textarea>
+                    </div>
+                  </div>
+
                   <div class="form-section-title">৩. সুবিধাসমূহ (প্রতি লাইনে একটি করে বুলেট)</div>
                   <div class="form-grid">
                     <div class="field">
@@ -614,6 +662,56 @@
                   </tbody>
                 </table>
               </div>
+            </div>
+
+            <!-- Selected Order Independent Applications & Delivery Workspace -->
+            <div class="card" id="orderDetailCard" style="margin-top: 20px;" hidden>
+              <div class="card-head">
+                <div>
+                  <h2 id="orderDetailHeading">অর্ডার ও ইন্ডিপেন্ডেন্ট আবেদন ট্র্যাকিং</h2>
+                  <p id="orderDetailMeta">একটি অর্ডারের ভেতর থাকা প্রতিটি আবেদন আলাদাভাবে আপডেট করুন ও ডেলিভারি তথ্য দিন।</p>
+                </div>
+                <div class="btn-row">
+                  <button class="btn btn-light btn-xs" id="orderRetrySheetBtn" type="button">↻ Sheet Sync</button>
+                  <button class="btn btn-primary btn-xs" id="orderAddAppBtn" type="button">+ আবেদন যোগ</button>
+                  <button class="btn btn-danger-ghost btn-xs" id="orderDetailCloseBtn" type="button">বন্ধ করুন</button>
+                </div>
+              </div>
+              <div id="orderAddAppWrap" class="address-subcard" style="margin-bottom: 14px;" hidden>
+                <form id="orderAddAppForm" class="form-grid three-col">
+                  <div class="field">
+                    <label>আবেদন / সার্ভিস নাম (বাংলা) *</label>
+                    <input id="newAppTitle" required placeholder="যেমন: প্রাথমিক সহকারী শিক্ষক" />
+                  </div>
+                  <div class="field">
+                    <label>Title (English)</label>
+                    <input id="newAppTitleEn" placeholder="Assistant Teacher" />
+                  </div>
+                  <div class="field">
+                    <label>প্রতিষ্ঠান (Organization)</label>
+                    <input id="newAppOrg" placeholder="DPE / Organization" />
+                  </div>
+                  <div class="field">
+                    <label>সার্ভিস ফি (টাকা)</label>
+                    <input id="newAppFee" type="number" min="0" value="99" />
+                  </div>
+                  <div class="field">
+                    <label>ক্যাটাগরি</label>
+                    <select id="newAppCategory">
+                      <option value="govt_jobs">Govt Jobs</option>
+                      <option value="private_jobs">Private Jobs</option>
+                      <option value="admission">Admission</option>
+                      <option value="cv_resume">CV & Resume</option>
+                      <option value="photo_pdf">Photo & PDF</option>
+                      <option value="other_digital">Other Digital</option>
+                    </select>
+                  </div>
+                  <div class="field" style="display:flex;align-items:flex-end;">
+                    <button type="submit" class="btn btn-primary btn-xs">আবেদন যুক্ত করুন</button>
+                  </div>
+                </form>
+              </div>
+              <div id="orderApplicationsList" class="jobs-list"></div>
             </div>
           </section>
 
@@ -960,10 +1058,127 @@
               </div>
             </div>
           </section>
+
+          <!-- TAB 5: REVIEWS & SYNC LOGS -->
+          <section id="tabReviews" hidden>
+            <div class="card" style="margin-bottom: 20px;">
+              <div class="card-head">
+                <div>
+                  <h2>গ্রাহকদের ভেরিফাইড রিভিউ মডারেশন</h2>
+                  <p>সম্পন্ন অর্ডার থেকে প্রাপ্ত রিভিউ অনুমোদন (Publish/Hide) এবং অফিশিয়াল উত্তর যোগ করুন।</p>
+                </div>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>অর্ডার ও গ্রাহক</th>
+                      <th>রেটিং ও মন্তব্য</th>
+                      <th>অ্যাডমিন উত্তর (Reply)</th>
+                      <th>স্ট্যাটাস ও অ্যাকশন</th>
+                    </tr>
+                  </thead>
+                  <tbody id="reviewsModerationBody">
+                    <tr><td colspan="4">লোড হচ্ছে...</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="workspace">
+              <div class="card">
+                <div class="card-head">
+                  <div>
+                    <h2>Google Sheets Sync Logs</h2>
+                    <p>পেমেন্ট ও স্ট্যাটাস সিঙ্ক হওয়ার লগ এবং ব্যর্থ হলে পুনরায় চেষ্টা করুন।</p>
+                  </div>
+                </div>
+                <div class="jobs-list" id="sheetSyncLogsList">
+                  <div class="empty-msg">লোড হচ্ছে...</div>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-head">
+                  <div>
+                    <h2>Admin Activity Logs</h2>
+                    <p>ড্যাশবোর্ডে সম্পাদিত সাম্প্রতিক অ্যাকশনসমূহ।</p>
+                  </div>
+                </div>
+                <div class="jobs-list" id="adminActivityLogsList">
+                  <div class="empty-msg">লোড হচ্ছে...</div>
+                </div>
+              </div>
+            </div>
+          </section>
         </div>
       </main>
     </div>
 
-    <script src="app.js?v=20261202c"></script>
+    <!-- APPLICATION DELIVERY MODAL -->
+    <div id="deliveryModal" class="desk-modal-backdrop" hidden>
+      <div class="desk-modal">
+        <div class="card-head">
+          <div>
+            <h2 id="deliveryModalTitle">আবেদন ডেলিভারি ও ক্রেডেনশিয়াল</h2>
+            <p id="deliveryModalSub">User ID, PIN ও পাসওয়ার্ড AES-256-GCM এনক্রিপ্ট হয়ে সংরক্ষিত হবে।</p>
+          </div>
+          <button type="button" class="btn btn-danger-ghost btn-xs" id="deliveryModalCloseBtn">×</button>
+        </div>
+        <form id="deliveryForm" enctype="multipart/form-data">
+          <input type="hidden" id="delivAppId" value="" />
+          <div class="form-grid">
+            <div class="field full">
+              <label for="delivPortalUrl">আবেদন পোর্টাল URL</label>
+              <input id="delivPortalUrl" name="portal_url" placeholder="https://..." />
+            </div>
+            <div class="field">
+              <label for="delivUserId">Application User ID *</label>
+              <input id="delivUserId" name="app_user_id" required placeholder="e.g. ABCD1234" />
+            </div>
+            <div class="field">
+              <label for="delivSubmittedDate">জমা দেওয়ার তারিখ</label>
+              <input id="delivSubmittedDate" name="submitted_date" type="date" />
+            </div>
+            <div class="field">
+              <label for="delivPin">PIN (নতুন দিলে আপডেট হবে)</label>
+              <input id="delivPin" name="pin" type="password" autocomplete="new-password" placeholder="গোপন PIN লিখুন (থাকলে)" />
+            </div>
+            <div class="field">
+              <label for="delivPassword">পাসওয়ার্ড (নতুন দিলে আপডেট হবে)</label>
+              <input id="delivPassword" name="password" type="password" autocomplete="new-password" placeholder="পোর্টাল পাসওয়ার্ড (থাকলে)" />
+            </div>
+            <div class="field">
+              <label for="delivTracking">Tracking Number</label>
+              <input id="delivTracking" name="tracking_number" placeholder="Tracking Ref" />
+            </div>
+            <div class="field">
+              <label for="delivPayRef">Payment / Challan Ref</label>
+              <input id="delivPayRef" name="payment_ref" placeholder="SMS / Fee Ref" />
+            </div>
+            <div class="field full">
+              <label for="delivFile">কনফার্মেশন / Applicant's Copy (PDF / Image, Max 5MB)</label>
+              <input id="delivFile" name="confirmation_file" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" />
+            </div>
+            <div class="field full">
+              <label for="delivInstructions">ক্লায়েন্টের জন্য পরবর্তী নির্দেশনা</label>
+              <textarea id="delivInstructions" name="instructions" rows="2" placeholder="যেমন: অ্যাডমিট কার্ড এলে আমাদের নোটিফিকেশনে জানানো হবে..."></textarea>
+            </div>
+            <div class="field full">
+              <label class="toggle-row">
+                <input id="delivMarkCompleted" name="mark_completed" type="checkbox" checked />
+                <span>ডেলিভারি সেভ করার সাথে সাথে স্ট্যাটাস Completed করুন</span>
+              </label>
+            </div>
+          </div>
+          <div class="form-actions">
+            <span class="status-toast" id="deliveryFormMsg"></span>
+            <button type="submit" class="btn btn-primary" id="deliverySubmitBtn">ডেলিভারি সেভ ও ক্লায়েন্টকে পাঠান</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <script src="app.js?v=20261203a"></script>
   </body>
 </html>

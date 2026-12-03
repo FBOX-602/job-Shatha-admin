@@ -3,9 +3,44 @@ const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
 const express = require('express');
+const multer = require('multer');
 const { createClient } = require('@supabase/supabase-js');
-const { getDriveFileStream } = require('./lib/driveStorage');
-const { updateSheetOrderStatus } = require('./lib/sheetsStorage');
+const {
+  isDriveConfigured,
+  ensureClientFolders,
+  uploadBufferToDrive,
+  getDriveFileStream
+} = require('./lib/driveStorage');
+const { appendOrderToSheet, updateSheetOrderStatus } = require('./lib/sheetsStorage');
+const { encryptSecret, isCredentialCryptoConfigured } = require('./lib/credentialCrypto');
+
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024 }
+});
+
+const WORK_STATUS_VALUES = [
+  'Pending',
+  'Awaiting Payment',
+  'Payment Confirmed',
+  'Order Received',
+  'Under Review',
+  'In Progress',
+  'Processing',
+  'Waiting for Customer',
+  'Completed',
+  'Rejected',
+  'Cancelled',
+  'Refunded'
+];
+
+const DELIVERY_MIME_TYPES = new Set([
+  'application/pdf',
+  'image/jpeg',
+  'image/jpg',
+  'image/png',
+  'image/webp'
+]);
 
 const PORT = Number(process.env.PORT) || 3001;
 const SUPABASE_URL = process.env.SUPABASE_URL || '';
@@ -244,6 +279,23 @@ function buildDbJobPayload(b) {
   };
 }
 
+function parseJsonListField(val) {
+  if (Array.isArray(val)) return val;
+  const raw = String(val || '').trim();
+  if (!raw) return [];
+  if (raw.startsWith('[')) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed;
+    } catch (_) {}
+  }
+  return parseLinesField(raw).map((line, i) => ({
+    key: `field_${i + 1}`,
+    labelBn: line,
+    labelEn: line
+  }));
+}
+
 function mapDbServiceToFrontend(row) {
   return {
     id: Number(row.id),
@@ -265,7 +317,15 @@ function mapDbServiceToFrontend(row) {
     btnStyle: ['outline', 'light', 'primary'].includes(row.btn_style) ? row.btn_style : 'outline',
     isFeatured: Boolean(row.is_featured),
     sortOrder: Number(row.sort_order ?? 10),
-    isActive: row.is_active !== false
+    isActive: row.is_active !== false,
+    category: row.category || 'govt_jobs',
+    deliveryTime: row.delivery_time || '',
+    deliveryTimeEn: row.delivery_time_en || row.delivery_time || '',
+    instructionsBn: row.instructions_bn || '',
+    instructionsEn: row.instructions_en || row.instructions_bn || '',
+    requiredFields: Array.isArray(row.required_fields) ? row.required_fields : [],
+    requiredDocs: Array.isArray(row.required_docs) ? row.required_docs : [],
+    isAvailable: row.is_available !== false
   };
 }
 
@@ -282,6 +342,8 @@ function buildDbServicePayload(b) {
   const featBn = parseLinesField(b.features);
   const featEn = parseLinesField(b.featuresEn);
   const btnStyle = ['outline', 'light', 'primary'].includes(b.btnStyle) ? b.btnStyle : 'outline';
+  const reqDocs = Array.isArray(b.requiredDocs) ? b.requiredDocs : parseLinesField(b.requiredDocs);
+  const reqFields = parseJsonListField(b.requiredFields);
 
   return {
     tier,
@@ -302,8 +364,61 @@ function buildDbServicePayload(b) {
     btn_style: btnStyle,
     is_featured: Boolean(b.isFeatured),
     sort_order: Math.max(0, Math.round(Number(b.sortOrder ?? 10) || 0)),
-    is_active: b.isActive !== false
+    is_active: b.isActive !== false,
+    category: String(b.category || 'govt_jobs').trim().slice(0, 64),
+    delivery_time: String(b.deliveryTime || '').trim().slice(0, 120),
+    delivery_time_en: String(b.deliveryTimeEn || b.deliveryTime || '').trim().slice(0, 120),
+    instructions_bn: String(b.instructionsBn || '').trim().slice(0, 1200),
+    instructions_en: String(b.instructionsEn || b.instructionsBn || '').trim().slice(0, 1200),
+    required_fields: reqFields,
+    required_docs: reqDocs,
+    is_available: b.isAvailable !== false
   };
+}
+
+function stripExtendedServiceCols(payload) {
+  const base = { ...payload };
+  delete base.category;
+  delete base.delivery_time;
+  delete base.delivery_time_en;
+  delete base.instructions_bn;
+  delete base.instructions_en;
+  delete base.required_fields;
+  delete base.required_docs;
+  delete base.is_available;
+  return base;
+}
+
+async function safeInsertNotification(row) {
+  try {
+    if (row && row.user_id) {
+      await supabaseAdmin.from('notifications').insert(row);
+    }
+  } catch (_) {}
+}
+
+async function safeInsertActivityLog(actor, action, entityType, entityId, details = {}) {
+  try {
+    await supabaseAdmin.from('admin_activity_logs').insert({
+      actor: String(actor || 'admin'),
+      action: String(action || ''),
+      entity_type: String(entityType || ''),
+      entity_id: String(entityId || ''),
+      details
+    });
+  } catch (_) {}
+}
+
+async function safeInsertSheetLog(orderId, action, status, errorMsg = '', payloadSummary = {}) {
+  try {
+    await supabaseAdmin.from('google_sheets_sync_logs').insert({
+      order_id: String(orderId || ''),
+      action,
+      status,
+      error_message: errorMsg ? String(errorMsg).slice(0, 500) : '',
+      payload_summary: payloadSummary
+    });
+  } catch (_) {}
 }
 
 function sanitizeFileName(name) {
@@ -354,7 +469,20 @@ app.get('/api/session', requireAdmin, (req, res) => {
 
 app.get('/api/admin/overview', requireAdmin, async (req, res) => {
   try {
-    const [jobsRes, servicesRes, ordersRes, profilesRes, docsRes, slotsRes] = await Promise.all([
+    const [
+      jobsRes,
+      servicesRes,
+      ordersRes,
+      profilesRes,
+      docsRes,
+      slotsRes,
+      appsRes,
+      histRes,
+      delivRes,
+      reviewsRes,
+      sheetLogsRes,
+      actLogsRes
+    ] = await Promise.all([
       supabaseAdmin.from('job_circulars').select('*').order('id', { ascending: false }),
       supabaseAdmin
         .from('service_packages')
@@ -374,11 +502,41 @@ app.get('/api/admin/overview', requireAdmin, async (req, res) => {
         .from('document_slots')
         .select('*')
         .order('sort_order', { ascending: true })
-        .order('id', { ascending: true })
+        .order('id', { ascending: true }),
+      supabaseAdmin.from('job_applications').select('*').order('created_at', { ascending: true }),
+      supabaseAdmin.from('application_status_history').select('*').order('created_at', { ascending: false }).limit(300),
+      supabaseAdmin
+        .from('application_deliveries')
+        .select('id, application_id, order_id, user_id, portal_url, app_user_id, pin_encrypted, password_encrypted, tracking_number, payment_ref, submitted_date, instructions, confirmation_doc_id, delivered_at, updated_at'),
+      supabaseAdmin.from('service_reviews').select('*').order('created_at', { ascending: false }),
+      supabaseAdmin.from('google_sheets_sync_logs').select('*').order('created_at', { ascending: false }).limit(80),
+      supabaseAdmin.from('admin_activity_logs').select('*').order('created_at', { ascending: false }).limit(80)
     ]);
+
+    const deliveriesSanitized = (delivRes?.data || []).map(d => ({
+      id: d.id,
+      application_id: d.application_id,
+      order_id: d.order_id,
+      user_id: d.user_id,
+      portal_url: d.portal_url || '',
+      app_user_id: d.app_user_id || '',
+      has_pin: Boolean(d.pin_encrypted),
+      has_password: Boolean(d.password_encrypted),
+      tracking_number: d.tracking_number || '',
+      payment_ref: d.payment_ref || '',
+      submitted_date: d.submitted_date || '',
+      instructions: d.instructions || '',
+      confirmation_doc_id: d.confirmation_doc_id || null,
+      delivered_at: d.delivered_at || d.updated_at || null
+    }));
+
+    const appsMissing = appsRes?.error && /relation|does not exist/i.test(appsRes.error.message);
 
     res.json({
       username: req.adminUser,
+      cryptoConfigured: isCredentialCryptoConfigured(),
+      driveConfigured: isDriveConfigured(),
+      migrationPending: Boolean(appsMissing),
       jobs: (jobsRes.data || []).map(mapDbJobToFrontend),
       jobsError: jobsRes.error?.message || null,
       services: (servicesRes.data || []).map(mapDbServiceToFrontend),
@@ -387,7 +545,13 @@ app.get('/api/admin/overview', requireAdmin, async (req, res) => {
       profiles: profilesRes.data || [],
       documents: docsRes.data || [],
       slots: slotsRes.data || [],
-      slotsError: slotsRes.error?.message || null
+      slotsError: slotsRes.error?.message || null,
+      applications: appsRes?.error ? [] : (appsRes.data || []),
+      histories: histRes?.error ? [] : (histRes.data || []),
+      deliveries: delivRes?.error ? [] : deliveriesSanitized,
+      reviews: reviewsRes?.error ? [] : (reviewsRes.data || []),
+      sheetSyncLogs: sheetLogsRes?.error ? [] : (sheetLogsRes.data || []),
+      activityLogs: actLogsRes?.error ? [] : (actLogsRes.data || [])
     });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -452,13 +616,24 @@ app.delete('/api/admin/jobs/:id', requireAdmin, async (req, res) => {
 app.post('/api/admin/services', requireAdmin, async (req, res) => {
   try {
     const payload = buildDbServicePayload(req.body || {});
-    const { data, error } = await supabaseAdmin
+    let { data, error } = await supabaseAdmin
       .from('service_packages')
       .insert(payload)
       .select('*')
       .single();
 
+    if (error && /column|schema cache/i.test(error.message)) {
+      const retry = await supabaseAdmin
+        .from('service_packages')
+        .insert(stripExtendedServiceCols(payload))
+        .select('*')
+        .single();
+      data = retry.data;
+      error = retry.error;
+    }
+
     if (error) throw new Error(error.message);
+    await safeInsertActivityLog(req.adminUser, 'create_service', 'service_packages', data.id, { title: data.title });
     res.status(201).json({ service: mapDbServiceToFrontend(data) });
   } catch (err) {
     res.status(400).json({ error: err.message });
@@ -472,14 +647,26 @@ app.put('/api/admin/services/:id', requireAdmin, async (req, res) => {
       return res.status(400).json({ error: 'Invalid service ID.' });
     }
     const payload = buildDbServicePayload(req.body || {});
-    const { data, error } = await supabaseAdmin
+    let { data, error } = await supabaseAdmin
       .from('service_packages')
       .update(payload)
       .eq('id', srvId)
       .select('*')
       .single();
 
+    if (error && /column|schema cache/i.test(error.message)) {
+      const retry = await supabaseAdmin
+        .from('service_packages')
+        .update(stripExtendedServiceCols(payload))
+        .eq('id', srvId)
+        .select('*')
+        .single();
+      data = retry.data;
+      error = retry.error;
+    }
+
     if (error) throw new Error(error.message);
+    await safeInsertActivityLog(req.adminUser, 'update_service', 'service_packages', srvId, { title: data.title });
     res.json({ service: mapDbServiceToFrontend(data) });
   } catch (err) {
     res.status(400).json({ error: err.message });
@@ -498,6 +685,7 @@ app.delete('/api/admin/services/:id', requireAdmin, async (req, res) => {
       .eq('id', srvId);
 
     if (error) throw new Error(error.message);
+    await safeInsertActivityLog(req.adminUser, 'delete_service', 'service_packages', srvId);
     res.json({ deleted: true, id: srvId });
   } catch (err) {
     res.status(400).json({ error: err.message });
@@ -511,34 +699,478 @@ app.patch('/api/admin/orders/:orderId', requireAdmin, async (req, res) => {
     const paymentStatus = ['Pending', 'Verified', 'Rejected'].includes(b.payment_status)
       ? b.payment_status
       : 'Pending';
-    const workStatus = ['Pending', 'In Progress', 'Completed', 'Rejected'].includes(b.work_status)
+    const workStatus = WORK_STATUS_VALUES.includes(b.work_status)
       ? b.work_status
       : 'Pending';
     const adminNotes = String(b.admin_notes || '').trim().slice(0, 500);
 
-    const { data: updated, error } = await supabaseAdmin
-      .from('payment_orders')
-      .update({
-        payment_status: paymentStatus,
-        work_status: workStatus,
-        admin_notes: adminNotes
-      })
-      .eq('order_id', orderId)
-      .select('*')
-      .single();
-
-    if (error) throw new Error(error.message);
-
     let sheetUpdated = false;
+    let sheetErr = '';
     try {
       sheetUpdated = await updateSheetOrderStatus(orderId, {
         payment_status: paymentStatus,
         work_status: workStatus,
         admin_notes: adminNotes
       });
-    } catch (_) {}
+    } catch (sErr) {
+      sheetErr = sErr?.message || 'Google Sheet update failed';
+    }
 
-    res.json({ order: updated, sheetUpdated });
+    const updateFields = {
+      payment_status: paymentStatus,
+      work_status: workStatus,
+      admin_notes: adminNotes,
+      sheet_sync_status: sheetUpdated ? 'synced' : (sheetErr ? 'failed' : undefined),
+      sheet_sync_error: sheetErr ? sheetErr.slice(0, 400) : (sheetUpdated ? '' : undefined)
+    };
+    Object.keys(updateFields).forEach(k => updateFields[k] === undefined && delete updateFields[k]);
+
+    let { data: updated, error } = await supabaseAdmin
+      .from('payment_orders')
+      .update(updateFields)
+      .eq('order_id', orderId)
+      .select('*')
+      .single();
+
+    if (error && /sheet_sync_/i.test(error.message)) {
+      const retry = await supabaseAdmin
+        .from('payment_orders')
+        .update({ payment_status: paymentStatus, work_status: workStatus, admin_notes: adminNotes })
+        .eq('order_id', orderId)
+        .select('*')
+        .single();
+      updated = retry.data;
+      error = retry.error;
+    }
+
+    if (error) throw new Error(error.message);
+
+    await safeInsertSheetLog(orderId, 'status_update', sheetUpdated ? 'synced' : 'failed', sheetErr, {
+      payment_status: paymentStatus,
+      work_status: workStatus
+    });
+
+    await safeInsertActivityLog(req.adminUser, 'update_order', 'payment_orders', orderId, {
+      payment_status: paymentStatus,
+      work_status: workStatus
+    });
+
+    if (updated?.user_id) {
+      await safeInsertNotification({
+        user_id: updated.user_id,
+        type: 'order_update',
+        title_bn: `অর্ডার ${orderId} আপডেট হয়েছে`,
+        title_en: `Order ${orderId} updated`,
+        body_bn: `পেমেন্ট: ${paymentStatus} | কাজের অবস্থা: ${workStatus}${adminNotes ? ` — ${adminNotes}` : ''}`,
+        body_en: `Payment: ${paymentStatus} | Work Status: ${workStatus}${adminNotes ? ` — ${adminNotes}` : ''}`,
+        related_order_id: orderId
+      });
+    }
+
+    res.json({ order: updated, sheetUpdated, sheetError: sheetErr || null });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+app.post('/api/admin/orders/:orderId/retry-sheet-sync', requireAdmin, async (req, res) => {
+  try {
+    const orderId = String(req.params.orderId || '').trim();
+    const { data: ord, error } = await supabaseAdmin
+      .from('payment_orders')
+      .select('*')
+      .eq('order_id', orderId)
+      .maybeSingle();
+
+    if (error) throw new Error(error.message);
+    if (!ord) return res.status(404).json({ error: 'Order not found.' });
+
+    let synced = await updateSheetOrderStatus(orderId, {
+      payment_status: ord.payment_status || 'Pending',
+      work_status: ord.work_status || 'Pending',
+      admin_notes: ord.admin_notes || ''
+    });
+    if (!synced) {
+      synced = await appendOrderToSheet({
+        order_id: ord.order_id,
+        client_code: ord.client_code,
+        customer_name: ord.customer_name,
+        phone_number: ord.phone_number,
+        email: ord.email,
+        payment_method: ord.payment_method,
+        trx_id: ord.trx_id,
+        amount: ord.amount,
+        items: ord.items || [],
+        payment_status: ord.payment_status || 'Pending',
+        work_status: ord.work_status || 'Pending',
+        admin_notes: ord.admin_notes || ''
+      });
+    }
+
+    await supabaseAdmin
+      .from('payment_orders')
+      .update({ sheet_sync_status: synced ? 'synced' : 'failed', sheet_sync_error: synced ? '' : 'Sheets not configured' })
+      .eq('order_id', orderId)
+      .then(() => {}, () => {});
+
+    await safeInsertSheetLog(orderId, 'manual_retry', synced ? 'synced' : 'failed', synced ? '' : 'Retry failed');
+    res.json({ synced: Boolean(synced) });
+  } catch (err) {
+    await safeInsertSheetLog(req.params.orderId, 'manual_retry', 'failed', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/admin/orders/:orderId/applications', requireAdmin, async (req, res) => {
+  try {
+    const orderId = String(req.params.orderId || '').trim();
+    const { data: ord, error: ordErr } = await supabaseAdmin
+      .from('payment_orders')
+      .select('*')
+      .eq('order_id', orderId)
+      .maybeSingle();
+
+    if (ordErr) throw new Error(ordErr.message);
+    if (!ord) return res.status(404).json({ error: 'Order not found.' });
+
+    const b = req.body || {};
+    const title = String(b.job_title || '').trim();
+    if (!title) return res.status(400).json({ error: 'Application title is required.' });
+
+    const appCode = `${orderId}-A${Math.floor(10 + Math.random() * 89)}`;
+    const insertRow = {
+      order_id: orderId,
+      user_id: ord.user_id,
+      client_code: ord.client_code || '',
+      app_code: appCode,
+      service_category: String(b.service_category || 'govt_jobs').trim(),
+      job_title: title,
+      job_title_en: String(b.job_title_en || title).trim(),
+      organization_name: String(b.organization_name || '').trim(),
+      organization_name_en: String(b.organization_name_en || b.organization_name || '').trim(),
+      portal_url: String(b.portal_url || '').trim(),
+      deadline: String(b.deadline || '').trim(),
+      fee: Math.max(0, Math.round(Number(b.fee || 0))),
+      status: WORK_STATUS_VALUES.includes(b.status) ? b.status : 'Pending',
+      expected_delivery_date: String(b.expected_delivery_date || '').trim()
+    };
+
+    const { data: created, error } = await supabaseAdmin
+      .from('job_applications')
+      .insert(insertRow)
+      .select('*')
+      .single();
+
+    if (error) throw new Error(error.message);
+
+    await supabaseAdmin.from('application_status_history').insert({
+      application_id: created.id,
+      order_id: orderId,
+      old_status: '',
+      new_status: created.status,
+      note: 'Added by admin desk',
+      changed_by: req.adminUser,
+      is_visible_to_customer: true
+    });
+
+    await safeInsertActivityLog(req.adminUser, 'add_application', 'job_applications', created.id, { orderId, title });
+    res.status(201).json({ application: created });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+async function recalculateParentOrderStatus(orderId, actor) {
+  try {
+    const { data: siblings } = await supabaseAdmin
+      .from('job_applications')
+      .select('status')
+      .eq('order_id', orderId);
+    if (!siblings || siblings.length === 0) return null;
+
+    const statuses = siblings.map(s => s.status);
+    const terminalSet = new Set(['Completed', 'Rejected', 'Cancelled', 'Refunded']);
+    const allTerminal = statuses.every(st => terminalSet.has(st));
+    let newWorkStatus = 'Processing';
+    if (statuses.every(st => st === 'Pending' || st === 'Awaiting Payment')) {
+      newWorkStatus = 'Pending';
+    } else if (allTerminal) {
+      newWorkStatus = statuses.some(st => st === 'Completed') ? 'Completed' : statuses[0];
+    } else if (statuses.some(st => st === 'In Progress')) {
+      newWorkStatus = 'In Progress';
+    }
+
+    await supabaseAdmin
+      .from('payment_orders')
+      .update({ work_status: newWorkStatus })
+      .eq('order_id', orderId);
+
+    updateSheetOrderStatus(orderId, { work_status: newWorkStatus }).catch(() => {});
+    return newWorkStatus;
+  } catch (_) {
+    return null;
+  }
+}
+
+app.patch('/api/admin/applications/:id', requireAdmin, async (req, res) => {
+  try {
+    const appId = String(req.params.id || '').trim();
+    const { data: existing, error: findErr } = await supabaseAdmin
+      .from('job_applications')
+      .select('*')
+      .eq('id', appId)
+      .maybeSingle();
+
+    if (findErr) throw new Error(findErr.message);
+    if (!existing) return res.status(404).json({ error: 'Application item not found.' });
+
+    const b = req.body || {};
+    const nextStatus = WORK_STATUS_VALUES.includes(b.status) ? b.status : existing.status;
+    const patch = {
+      status: nextStatus,
+      admin_note: b.admin_note !== undefined ? String(b.admin_note || '').trim().slice(0, 600) : existing.admin_note,
+      customer_note: b.customer_note !== undefined ? String(b.customer_note || '').trim().slice(0, 600) : existing.customer_note,
+      expected_delivery_date: b.expected_delivery_date !== undefined
+        ? String(b.expected_delivery_date || '').trim().slice(0, 80)
+        : existing.expected_delivery_date
+    };
+    if (nextStatus === 'Completed' && !existing.completed_at) {
+      patch.completed_at = new Date().toISOString();
+    }
+
+    const { data: updated, error } = await supabaseAdmin
+      .from('job_applications')
+      .update(patch)
+      .eq('id', appId)
+      .select('*')
+      .single();
+
+    if (error) throw new Error(error.message);
+
+    const timelineNote = String(b.timeline_note || patch.customer_note || '').trim();
+    if (nextStatus !== existing.status || timelineNote) {
+      await supabaseAdmin.from('application_status_history').insert({
+        application_id: appId,
+        order_id: existing.order_id,
+        old_status: existing.status,
+        new_status: nextStatus,
+        note: timelineNote,
+        changed_by: req.adminUser,
+        is_visible_to_customer: b.is_visible_to_customer !== false
+      });
+    }
+
+    const parentWork = await recalculateParentOrderStatus(existing.order_id, req.adminUser);
+    await safeInsertActivityLog(req.adminUser, 'update_application', 'job_applications', appId, {
+      orderId: existing.order_id,
+      oldStatus: existing.status,
+      newStatus: nextStatus
+    });
+
+    if (existing.user_id && b.is_visible_to_customer !== false) {
+      await safeInsertNotification({
+        user_id: existing.user_id,
+        type: 'application_update',
+        title_bn: `${existing.job_title} — স্ট্যাটাস: ${nextStatus}`,
+        title_en: `${existing.job_title_en || existing.job_title} — Status: ${nextStatus}`,
+        body_bn: timelineNote || `আপনার আবেদন (${existing.app_code}) এখন "${nextStatus}" অবস্থায় আছে।`,
+        body_en: timelineNote || `Your application (${existing.app_code}) status is now "${nextStatus}".`,
+        related_order_id: existing.order_id,
+        related_application_id: appId
+      });
+    }
+
+    res.json({ application: updated, orderWorkStatus: parentWork });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+app.post(
+  '/api/admin/applications/:id/delivery',
+  requireAdmin,
+  upload.single('confirmation_file'),
+  async (req, res) => {
+    try {
+      const appId = String(req.params.id || '').trim();
+      const { data: appRow, error: appErr } = await supabaseAdmin
+        .from('job_applications')
+        .select('*')
+        .eq('id', appId)
+        .maybeSingle();
+
+      if (appErr) throw new Error(appErr.message);
+      if (!appRow) return res.status(404).json({ error: 'Application not found.' });
+
+      const b = req.body || {};
+      const { data: existingDeliv } = await supabaseAdmin
+        .from('application_deliveries')
+        .select('*')
+        .eq('application_id', appId)
+        .maybeSingle();
+
+      const rawPin = String(b.pin || '').trim();
+      const rawPass = String(b.password || '').trim();
+      if ((rawPin || rawPass) && !isCredentialCryptoConfigured()) {
+        return res.status(500).json({ error: 'CREDENTIAL_ENCRYPTION_KEY is missing on Admin Desk server.' });
+      }
+
+      let confirmationDocId = b.confirmation_doc_id || existingDeliv?.confirmation_doc_id || null;
+      if (req.file) {
+        if (!isDriveConfigured()) {
+          return res.status(503).json({ error: 'Google Drive credentials are not configured on Admin Desk server.' });
+        }
+        if (!DELIVERY_MIME_TYPES.has(req.file.mimetype)) {
+          return res.status(400).json({ error: 'Confirmation file must be PDF, JPG, PNG, or WEBP.' });
+        }
+        const { data: profile } = await supabaseAdmin
+          .from('profiles')
+          .select('*')
+          .eq('id', appRow.user_id)
+          .maybeSingle();
+        if (!profile) throw new Error('Customer profile not found for Drive upload.');
+
+        const folders = await ensureClientFolders(profile, supabaseAdmin);
+        const safeName = sanitizeFileName(req.file.originalname || `Confirmation_${appRow.app_code}.pdf`);
+        const driveRes = await uploadBufferToDrive({
+          parentFolderId: folders.docsFolderId,
+          fileName: `${appRow.app_code}_${Date.now()}_${safeName}`,
+          mimeType: req.file.mimetype,
+          buffer: req.file.buffer
+        });
+
+        const docInsert = {
+          user_id: appRow.user_id,
+          client_code: profile.client_code || appRow.client_code,
+          doc_type: 'delivery_confirmation',
+          file_name: safeName,
+          mime_type: req.file.mimetype,
+          file_size: req.file.size,
+          drive_file_id: driveRes.id,
+          drive_folder_id: folders.docsFolderId,
+          order_id: appRow.order_id,
+          application_id: appId,
+          uploaded_by: 'admin',
+          doc_category: 'application_confirmation'
+        };
+        const { data: docRow, error: docErr } = await supabaseAdmin
+          .from('client_documents')
+          .insert(docInsert)
+          .select('id')
+          .single();
+        if (docErr) throw new Error(docErr.message);
+        confirmationDocId = docRow.id;
+      }
+
+      const pinEncrypted = rawPin ? encryptSecret(rawPin) : (existingDeliv?.pin_encrypted || '');
+      const passEncrypted = rawPass ? encryptSecret(rawPass) : (existingDeliv?.password_encrypted || '');
+
+      const delivPayload = {
+        application_id: appId,
+        order_id: appRow.order_id,
+        user_id: appRow.user_id,
+        portal_url: String(b.portal_url ?? existingDeliv?.portal_url ?? '').trim().slice(0, 400),
+        app_user_id: String(b.app_user_id ?? existingDeliv?.app_user_id ?? '').trim().slice(0, 140),
+        pin_encrypted: pinEncrypted,
+        password_encrypted: passEncrypted,
+        tracking_number: String(b.tracking_number ?? existingDeliv?.tracking_number ?? '').trim().slice(0, 140),
+        payment_ref: String(b.payment_ref ?? existingDeliv?.payment_ref ?? '').trim().slice(0, 140),
+        submitted_date: String(b.submitted_date ?? existingDeliv?.submitted_date ?? new Date().toISOString().slice(0, 10)).trim().slice(0, 40),
+        instructions: String(b.instructions ?? existingDeliv?.instructions ?? '').trim().slice(0, 1000),
+        confirmation_doc_id: confirmationDocId,
+        delivered_at: new Date().toISOString()
+      };
+
+      const { data: savedDeliv, error: delivErr } = await supabaseAdmin
+        .from('application_deliveries')
+        .upsert(delivPayload, { onConflict: 'application_id' })
+        .select('*')
+        .single();
+
+      if (delivErr) throw new Error(delivErr.message);
+
+      if (String(b.mark_completed) !== 'false' && appRow.status !== 'Completed') {
+        await supabaseAdmin
+          .from('job_applications')
+          .update({
+            status: 'Completed',
+            submitted_at: appRow.submitted_at || new Date().toISOString(),
+            completed_at: new Date().toISOString()
+          })
+          .eq('id', appId);
+
+        await supabaseAdmin.from('application_status_history').insert({
+          application_id: appId,
+          order_id: appRow.order_id,
+          old_status: appRow.status,
+          new_status: 'Completed',
+          note: 'Application delivery details uploaded to client vault',
+          changed_by: req.adminUser,
+          is_visible_to_customer: true
+        });
+        await recalculateParentOrderStatus(appRow.order_id, req.adminUser);
+      }
+
+      if (appRow.user_id) {
+        await safeInsertNotification({
+          user_id: appRow.user_id,
+          type: 'delivery_uploaded',
+          title_bn: `${appRow.job_title} — আবেদন সম্পন্ন ও ডেলিভারি রেডি`,
+          title_en: `${appRow.job_title_en || appRow.job_title} — Delivery Ready`,
+          body_bn: `আপনার ড্যাশবোর্ডের Orders & Tracking সেকশনে ইউজার আইডি ও কনফার্মেশন কপি যুক্ত করা হয়েছে।`,
+          body_en: `Your User ID, encrypted credentials, and confirmation copy are now available in Orders & Tracking.`,
+          related_order_id: appRow.order_id,
+          related_application_id: appId
+        });
+      }
+
+      await safeInsertActivityLog(req.adminUser, 'upload_delivery', 'application_deliveries', appId, {
+        orderId: appRow.order_id,
+        hasDoc: Boolean(confirmationDocId),
+        hasPin: Boolean(pinEncrypted),
+        hasPassword: Boolean(passEncrypted)
+      });
+
+      res.json({
+        delivery: {
+          id: savedDeliv.id,
+          application_id: savedDeliv.application_id,
+          portal_url: savedDeliv.portal_url,
+          app_user_id: savedDeliv.app_user_id,
+          has_pin: Boolean(savedDeliv.pin_encrypted),
+          has_password: Boolean(savedDeliv.password_encrypted),
+          tracking_number: savedDeliv.tracking_number,
+          payment_ref: savedDeliv.payment_ref,
+          submitted_date: savedDeliv.submitted_date,
+          instructions: savedDeliv.instructions,
+          confirmation_doc_id: savedDeliv.confirmation_doc_id,
+          delivered_at: savedDeliv.delivered_at
+        }
+      });
+    } catch (err) {
+      res.status(400).json({ error: err.message });
+    }
+  }
+);
+
+app.patch('/api/admin/reviews/:id', requireAdmin, async (req, res) => {
+  try {
+    const revId = String(req.params.id || '').trim();
+    const b = req.body || {};
+    const patch = {};
+    if (b.is_approved !== undefined) patch.is_approved = Boolean(b.is_approved);
+    if (b.admin_reply !== undefined) patch.admin_reply = String(b.admin_reply || '').trim().slice(0, 600);
+
+    const { data: updated, error } = await supabaseAdmin
+      .from('service_reviews')
+      .update(patch)
+      .eq('id', revId)
+      .select('*')
+      .single();
+
+    if (error) throw new Error(error.message);
+    await safeInsertActivityLog(req.adminUser, 'moderate_review', 'service_reviews', revId, patch);
+    res.json({ review: updated });
   } catch (err) {
     res.status(400).json({ error: err.message });
   }

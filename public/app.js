@@ -13,12 +13,19 @@ const state = {
     profiles: [],
     documents: [],
     slots: [],
-    slotsError: null
+    slotsError: null,
+    applications: [],
+    histories: [],
+    deliveries: [],
+    reviews: [],
+    sheetSyncLogs: [],
+    activityLogs: []
   },
   editingJobId: null,
   editingServiceId: null,
   editingClientId: null,
-  editingSlotId: null
+  editingSlotId: null,
+  selectedOrderId: null
 };
 
 function esc(value) {
@@ -112,6 +119,7 @@ function switchTab(tabName) {
   $('#tabServices').hidden = tabName !== 'services';
   $('#tabOrders').hidden = tabName !== 'orders';
   $('#tabClients').hidden = tabName !== 'clients';
+  if ($('#tabReviews')) $('#tabReviews').hidden = tabName !== 'reviews';
 }
 
 function categoryLabel(cat) {
@@ -339,13 +347,33 @@ function renderOrdersTable() {
   }
 
   const payOptions = ['Pending', 'Verified', 'Rejected'];
-  const workOptions = ['Pending', 'In Progress', 'Completed', 'Rejected'];
+  const workOptions = [
+    'Pending',
+    'Awaiting Payment',
+    'Payment Confirmed',
+    'Order Received',
+    'Under Review',
+    'In Progress',
+    'Processing',
+    'Waiting for Customer',
+    'Completed',
+    'Rejected',
+    'Cancelled',
+    'Refunded'
+  ];
+  const appsByOrder = new Map();
+  (state.overview.applications || []).forEach(a => {
+    const arr = appsByOrder.get(a.order_id) || [];
+    arr.push(a);
+    appsByOrder.set(a.order_id, arr);
+  });
 
   tbody.innerHTML = filtered
     .map(order => {
       const prof = profileByUser.get(order.user_id);
       const items = Array.isArray(order.items) ? order.items : [];
-      const itemNames = items.map(i => i.title || i.titleEn || `Job #${i.id}`).join(', ');
+      const orderApps = appsByOrder.get(order.order_id) || [];
+      const itemNames = items.map(i => i.title || i.titleEn || `Item #${i.id}`).join(', ');
       const created = order.created_at
         ? new Date(order.created_at).toLocaleString('en-GB', {
             dateStyle: 'medium',
@@ -355,12 +383,18 @@ function renderOrdersTable() {
 
       const payVal = payOptions.includes(order.payment_status) ? order.payment_status : 'Pending';
       const workVal = workOptions.includes(order.work_status) ? order.work_status : 'Pending';
+      const syncChip = order.sheet_sync_status === 'failed'
+        ? `<span class="badge-draft" style="background:#fef3f2;color:#b42318;">Sheet Failed</span>`
+        : order.sheet_sync_status === 'synced'
+          ? `<span class="badge-active">Sheet Synced</span>`
+          : '';
 
       return `
         <tr data-order-row="${esc(order.order_id)}">
           <td>
             <strong>${esc(order.order_id)}</strong><br />
-            <small>${esc(created)}</small>
+            <small>${esc(created)}</small><br />
+            ${syncChip}
           </td>
           <td>
             <strong>${esc(order.customer_name || prof?.full_name || order.client_code || 'Client')}</strong><br />
@@ -368,7 +402,7 @@ function renderOrdersTable() {
           </td>
           <td>
             <div>${esc(itemNames || '-')}</div>
-            <small>মোট: <strong>৳${Number(order.amount || 0)}</strong></small>
+            <small>মোট: <strong>৳${Number(order.amount || 0)}</strong>${orderApps.length ? ` • ${orderApps.length} আবেদন` : ''}</small>
           </td>
           <td>
             <strong>${esc(order.payment_method || '-')}</strong><br />
@@ -405,18 +439,29 @@ function renderOrdersTable() {
             />
           </td>
           <td>
-            <button
-              type="button"
-              class="btn btn-primary btn-xs"
-              data-order-save="${esc(order.order_id)}"
-            >
-              সেভ করুন
-            </button>
+            <div class="btn-row" style="flex-direction:column;gap:6px;align-items:stretch;">
+              <button
+                type="button"
+                class="btn btn-primary btn-xs"
+                data-order-save="${esc(order.order_id)}"
+              >
+                সেভ করুন
+              </button>
+              <button
+                type="button"
+                class="btn btn-light btn-xs"
+                data-order-manage="${esc(order.order_id)}"
+              >
+                আবেদন ও ডেলিভারি
+              </button>
+            </div>
           </td>
         </tr>
       `;
     })
     .join('');
+
+  renderOrderDetailCard();
 }
 
 function renderClientsTable() {
@@ -568,6 +613,7 @@ async function loadOverview() {
     renderClientsTable();
     renderSlotTargetOptions();
     renderSlotsList();
+    renderReviewsAndLogs();
     setToast(`আপডেটেড • ${new Date().toLocaleTimeString('en-GB')}`);
   } catch (err) {
     if (err.status === 401) {
@@ -780,7 +826,52 @@ function bindEvents() {
     const saveBtn = e.target.closest('[data-order-save]');
     if (saveBtn) {
       handleOrderSave(saveBtn.dataset.orderSave, saveBtn);
+      return;
     }
+    const manageBtn = e.target.closest('[data-order-manage]');
+    if (manageBtn) {
+      state.selectedOrderId = manageBtn.dataset.orderManage;
+      renderOrderDetailCard();
+      $('#orderDetailCard')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  });
+
+  $('#orderDetailCloseBtn')?.addEventListener('click', () => {
+    state.selectedOrderId = null;
+    if ($('#orderDetailCard')) $('#orderDetailCard').hidden = true;
+  });
+  $('#orderAddAppBtn')?.addEventListener('click', () => {
+    if ($('#orderAddAppWrap')) $('#orderAddAppWrap').hidden = !$('#orderAddAppWrap').hidden;
+  });
+  $('#orderAddAppForm')?.addEventListener('submit', handleAddOrderApplicationSubmit);
+  $('#orderRetrySheetBtn')?.addEventListener('click', handleRetrySelectedOrderSheet);
+
+  $('#orderApplicationsList')?.addEventListener('click', e => {
+    const saveAppBtn = e.target.closest('[data-app-save]');
+    if (saveAppBtn) {
+      handleApplicationSave(saveAppBtn.dataset.appSave, saveAppBtn);
+      return;
+    }
+    const delivBtn = e.target.closest('[data-app-delivery]');
+    if (delivBtn) {
+      openDeliveryModal(delivBtn.dataset.appDelivery);
+    }
+  });
+
+  $('#deliveryModalCloseBtn')?.addEventListener('click', closeDeliveryModal);
+  $('#deliveryModal')?.addEventListener('click', e => {
+    if (e.target === $('#deliveryModal')) closeDeliveryModal();
+  });
+  $('#deliveryForm')?.addEventListener('submit', handleDeliverySubmit);
+
+  $('#reviewsModerationBody')?.addEventListener('click', e => {
+    const saveRevBtn = e.target.closest('[data-rev-save]');
+    if (saveRevBtn) handleReviewSave(saveRevBtn.dataset.revSave, saveRevBtn);
+  });
+
+  $('#sheetSyncLogsList')?.addEventListener('click', e => {
+    const retryBtn = e.target.closest('[data-retry-sheet-order]');
+    if (retryBtn) retrySheetForOrder(retryBtn.dataset.retrySheetOrder, retryBtn);
   });
 
   $('#clientsBody')?.addEventListener('click', e => {
@@ -942,7 +1033,15 @@ function collectServiceFormPayload() {
     features: $('#sFeatures')?.value || '',
     featuresEn: $('#sFeaturesEn')?.value || '',
     isFeatured: Boolean($('#sIsFeatured')?.checked),
-    isActive: $('#sIsActive') ? $('#sIsActive').checked : true
+    isActive: $('#sIsActive') ? $('#sIsActive').checked : true,
+    category: $('#sCategory')?.value || 'govt_jobs',
+    deliveryTime: $('#sDeliveryTime')?.value.trim() || '',
+    deliveryTimeEn: $('#sDeliveryTimeEn')?.value.trim() || '',
+    instructionsBn: $('#sInstructionsBn')?.value.trim() || '',
+    instructionsEn: $('#sInstructionsEn')?.value.trim() || '',
+    requiredFields: $('#sRequiredFields')?.value || '',
+    requiredDocs: $('#sRequiredDocs')?.value || '',
+    isAvailable: $('#sIsAvailable') ? $('#sIsAvailable').checked : true
   };
 }
 
@@ -1000,6 +1099,20 @@ function populateServiceForm(s) {
     : s?.featuresEn || '';
   $('#sIsFeatured').checked = Boolean(s?.isFeatured);
   $('#sIsActive').checked = s ? s.isActive !== false : true;
+  if ($('#sCategory')) $('#sCategory').value = s?.category || 'govt_jobs';
+  if ($('#sDeliveryTime')) $('#sDeliveryTime').value = s?.deliveryTime || '';
+  if ($('#sDeliveryTimeEn')) $('#sDeliveryTimeEn').value = s?.deliveryTimeEn || '';
+  if ($('#sInstructionsBn')) $('#sInstructionsBn').value = s?.instructionsBn || '';
+  if ($('#sInstructionsEn')) $('#sInstructionsEn').value = s?.instructionsEn || '';
+  if ($('#sRequiredFields')) {
+    const rf = Array.isArray(s?.requiredFields) ? s.requiredFields : [];
+    $('#sRequiredFields').value = rf.map(f => (typeof f === 'string' ? f : (f.labelBn || f.labelEn || f.key || ''))).filter(Boolean).join('\n');
+  }
+  if ($('#sRequiredDocs')) {
+    const rd = Array.isArray(s?.requiredDocs) ? s.requiredDocs : [];
+    $('#sRequiredDocs').value = rd.join('\n');
+  }
+  if ($('#sIsAvailable')) $('#sIsAvailable').checked = s ? s.isAvailable !== false : true;
 
   setServiceFormMsg('');
   renderServicePreview();
@@ -1355,6 +1468,293 @@ async function init() {
   } catch (_) {
     setToken('');
     showLogin('');
+  }
+}
+
+const APP_WORK_STATUS_LIST = [
+  'Pending',
+  'Awaiting Payment',
+  'Payment Confirmed',
+  'Order Received',
+  'Under Review',
+  'In Progress',
+  'Processing',
+  'Waiting for Customer',
+  'Completed',
+  'Rejected',
+  'Cancelled',
+  'Refunded'
+];
+
+function renderOrderDetailCard() {
+  const card = $('#orderDetailCard');
+  const listEl = $('#orderApplicationsList');
+  if (!card || !listEl) return;
+  if (!state.selectedOrderId) {
+    card.hidden = true;
+    return;
+  }
+  const order = (state.overview.orders || []).find(o => o.order_id === state.selectedOrderId);
+  if (!order) {
+    card.hidden = true;
+    return;
+  }
+
+  card.hidden = false;
+  $('#orderDetailHeading').textContent = `অর্ডার #${order.order_id} — ইন্ডিপেন্ডেন্ট আবেদন ট্র্যাকিং`;
+  const reqData = order.service_request_data && Object.keys(order.service_request_data).length
+    ? ' • সার্ভিস তথ্য: ' + Object.entries(order.service_request_data).map(([k, v]) => `${k}: ${v}`).join(' | ')
+    : '';
+  $('#orderDetailMeta').textContent = `${order.customer_name || order.client_code || ''} (${order.email || ''}) • মোট ৳${order.amount || 0}${reqData}`;
+
+  const apps = (state.overview.applications || []).filter(a => a.order_id === order.order_id);
+  const delivByApp = new Map((state.overview.deliveries || []).map(d => [d.application_id, d]));
+
+  if (!apps.length) {
+    listEl.innerHTML = `<div class="empty-msg">এই অর্ডারে এখনো কোনো ইন্ডিপেন্ডেন্ট আবেদন সারি নেই। "+ আবেদন যোগ" বাটন দিয়ে যোগ করুন অথবা SQL মাইগ্রেশন রান করুন।</div>`;
+    return;
+  }
+
+  listEl.innerHTML = apps.map(app => {
+    const deliv = delivByApp.get(app.id);
+    const curStatus = APP_WORK_STATUS_LIST.includes(app.status) ? app.status : 'Pending';
+    return `
+      <article class="job-item" style="flex-direction:column;align-items:stretch;gap:10px;">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">
+          <div>
+            <strong>${esc(app.app_code || '')} — ${esc(app.job_title)}</strong>
+            <div style="font-size:12px;color:#5a695f;">${esc(app.organization_name || '-')} • ফি: ৳${Number(app.fee || 0)} ${deliv ? `• <b style="color:#166534;">✓ Delivery Ready (ID: ${esc(deliv.app_user_id || '-')}${deliv.has_pin ? ', PIN✓' : ''}${deliv.has_password ? ', Pass✓' : ''}${deliv.confirmation_doc_id ? ', PDF✓' : ''})</b>` : ''}</div>
+          </div>
+          <button type="button" class="btn btn-primary btn-xs" data-app-delivery="${esc(app.id)}">
+            ${deliv ? 'ডেলিভারি / PDF আপডেট' : '+ ডেলিভারি ও PDF দিন'}
+          </button>
+        </div>
+        <div class="form-grid three-col">
+          <div class="field">
+            <label>আবেদন স্ট্যাটাস</label>
+            <select class="inline-select" data-app-status="${esc(app.id)}">
+              ${APP_WORK_STATUS_LIST.map(st => `<option value="${esc(st)}" ${curStatus === st ? 'selected' : ''}>${esc(st)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="field">
+            <label>সম্ভাব্য ডেলিভারি (ETA)</label>
+            <input class="inline-input" data-app-eta="${esc(app.id)}" value="${esc(app.expected_delivery_date || '')}" placeholder="e.g. Today 8 PM" />
+          </div>
+          <div class="field">
+            <label>অ্যাডমিন অভ্যন্তরীণ নোট</label>
+            <input class="inline-input" data-app-admin-note="${esc(app.id)}" value="${esc(app.admin_note || '')}" placeholder="Internal note..." />
+          </div>
+          <div class="field" style="grid-column:span 2;">
+            <label>ক্লায়েন্টকে দেখানোর মেসেজ (Customer Note)</label>
+            <input class="inline-input" data-app-cust-note="${esc(app.id)}" value="${esc(app.customer_note || '')}" placeholder="ক্লায়েন্ট ড্যাশবোর্ডে এই আপডেট দেখবে..." />
+          </div>
+          <div class="field" style="display:flex;align-items:flex-end;">
+            <button type="button" class="btn btn-light btn-xs" style="width:100%;" data-app-save="${esc(app.id)}">স্ট্যাটাস ও নোট সেভ</button>
+          </div>
+        </div>
+      </article>
+    `;
+  }).join('');
+}
+
+async function handleApplicationSave(appId, btn) {
+  const stEl = document.querySelector(`[data-app-status="${CSS.escape(appId)}"]`);
+  const etaEl = document.querySelector(`[data-app-eta="${CSS.escape(appId)}"]`);
+  const admEl = document.querySelector(`[data-app-admin-note="${CSS.escape(appId)}"]`);
+  const custEl = document.querySelector(`[data-app-cust-note="${CSS.escape(appId)}"]`);
+  if (!stEl) return;
+
+  btn.disabled = true;
+  try {
+    await apiJson(`/api/admin/applications/${encodeURIComponent(appId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify({
+        status: stEl.value,
+        expected_delivery_date: etaEl?.value.trim() || '',
+        admin_note: admEl?.value.trim() || '',
+        customer_note: custEl?.value.trim() || '',
+        timeline_note: custEl?.value.trim() || ''
+      })
+    });
+    setToast('আবেদন স্ট্যাটাস ও টাইমলাইন আপডেট হয়েছে।');
+    await loadOverview();
+  } catch (err) {
+    setToast(err.message, true);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function handleAddOrderApplicationSubmit(e) {
+  e.preventDefault();
+  if (!state.selectedOrderId) return;
+  try {
+    await apiJson(`/api/admin/orders/${encodeURIComponent(state.selectedOrderId)}/applications`, {
+      method: 'POST',
+      body: JSON.stringify({
+        job_title: $('#newAppTitle').value.trim(),
+        job_title_en: $('#newAppTitleEn').value.trim(),
+        organization_name: $('#newAppOrg').value.trim(),
+        fee: Number($('#newAppFee').value || 0),
+        service_category: $('#newAppCategory').value
+      })
+    });
+    e.target.reset();
+    $('#orderAddAppWrap').hidden = true;
+    setToast('অর্ডারে নতুন আবেদন সারি যোগ হয়েছে।');
+    await loadOverview();
+  } catch (err) {
+    setToast(err.message, true);
+  }
+}
+
+async function retrySheetForOrder(orderId, btn) {
+  if (!orderId) return;
+  if (btn) btn.disabled = true;
+  try {
+    const res = await apiJson(`/api/admin/orders/${encodeURIComponent(orderId)}/retry-sheet-sync`, { method: 'POST' });
+    setToast(res.synced ? `Order ${orderId} Sheet-এ সিঙ্ক হয়েছে।` : 'Sheet sync ব্যর্থ হয়েছে।', !res.synced);
+    await loadOverview();
+  } catch (err) {
+    setToast(err.message, true);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function handleRetrySelectedOrderSheet() {
+  if (!state.selectedOrderId) return;
+  await retrySheetForOrder(state.selectedOrderId, $('#orderRetrySheetBtn'));
+}
+
+function openDeliveryModal(appId) {
+  const modal = $('#deliveryModal');
+  if (!modal) return;
+  const app = (state.overview.applications || []).find(a => a.id === appId);
+  const deliv = (state.overview.deliveries || []).find(d => d.application_id === appId);
+  if (!app) return;
+
+  $('#deliveryForm')?.reset();
+  $('#delivAppId').value = appId;
+  $('#deliveryModalTitle').textContent = `ডেলিভারি: ${app.app_code || ''} (${app.job_title})`;
+  $('#delivPortalUrl').value = deliv?.portal_url || app.portal_url || '';
+  $('#delivUserId').value = deliv?.app_user_id || '';
+  $('#delivSubmittedDate').value = deliv?.submitted_date || new Date().toISOString().slice(0, 10);
+  $('#delivTracking').value = deliv?.tracking_number || '';
+  $('#delivPayRef').value = deliv?.payment_ref || '';
+  $('#delivInstructions').value = deliv?.instructions || '';
+  $('#deliveryFormMsg').textContent = deliv?.has_pin || deliv?.has_password
+    ? 'আগে থেকে এনক্রিপ্টেড PIN/Pass সংরক্ষিত আছে (নতুন লিখলে কেবল তখনই পরিবর্তন হবে)।'
+    : '';
+  modal.hidden = false;
+}
+
+function closeDeliveryModal() {
+  if ($('#deliveryModal')) $('#deliveryModal').hidden = true;
+}
+
+async function handleDeliverySubmit(e) {
+  e.preventDefault();
+  const appId = $('#delivAppId').value;
+  if (!appId) return;
+  const btn = $('#deliverySubmitBtn');
+  const msg = $('#deliveryFormMsg');
+  btn.disabled = true;
+  msg.textContent = 'এনক্রিপ্ট ও সেভ হচ্ছে...';
+
+  try {
+    const fd = new FormData(e.target);
+    fd.set('mark_completed', $('#delivMarkCompleted').checked ? 'true' : 'false');
+    const res = await fetch(`/api/admin/applications/${encodeURIComponent(appId)}/delivery`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${state.token}` },
+      body: fd
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `Delivery failed (${res.status})`);
+    setToast('আবেদন ডেলিভারি ও ক্রেডেনশিয়াল ক্লায়েন্ট ভল্টে সংরক্ষিত হয়েছে।');
+    closeDeliveryModal();
+    await loadOverview();
+  } catch (err) {
+    msg.textContent = err.message;
+    setToast(err.message, true);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function renderReviewsAndLogs() {
+  const revBody = $('#reviewsModerationBody');
+  if (revBody) {
+    const reviews = state.overview.reviews || [];
+    if (!reviews.length) {
+      revBody.innerHTML = `<tr><td colspan="4">এখনো কোনো রিভিউ জমা পড়েনি।</td></tr>`;
+    } else {
+      revBody.innerHTML = reviews.map(r => `
+        <tr>
+          <td><strong>${esc(r.order_id)}</strong><br /><small>${esc(r.customer_name || '-')}</small></td>
+          <td><b>${'★'.repeat(Math.max(1, Number(r.rating || 5)))}</b><br /><span>${esc(r.comment)}</span></td>
+          <td><input class="inline-input" data-rev-reply="${esc(r.id)}" value="${esc(r.admin_reply || '')}" placeholder="ধন্যবাদ / উত্তর লিখুন..." /></td>
+          <td>
+            <label class="toggle-row" style="margin-bottom:6px;"><input type="checkbox" data-rev-approved="${esc(r.id)}" ${r.is_approved ? 'checked' : ''} /> <span>পাবলিশড</span></label>
+            <button type="button" class="btn btn-primary btn-xs" data-rev-save="${esc(r.id)}">সেভ</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+  }
+
+  const syncList = $('#sheetSyncLogsList');
+  if (syncList) {
+    const logs = state.overview.sheetSyncLogs || [];
+    syncList.innerHTML = logs.length
+      ? logs.map(l => `
+          <div class="job-item">
+            <div>
+              <strong>${esc(l.order_id)} • ${esc(l.action)}</strong>
+              <span class="${l.status === 'synced' ? 'badge-active' : 'badge-draft'}">${esc(l.status)}</span>
+              <div style="font-size:12px;color:#5a695f;">${esc(l.error_message || 'OK')} • ${new Date(l.created_at).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' })}</div>
+            </div>
+            ${l.status !== 'synced' && l.order_id ? `<button type="button" class="btn btn-light btn-xs" data-retry-sheet-order="${esc(l.order_id)}">↻ Retry</button>` : ''}
+          </div>
+        `).join('')
+      : `<div class="empty-msg">কোনো Sync Log নেই।</div>`;
+  }
+
+  const actList = $('#adminActivityLogsList');
+  if (actList) {
+    const logs = state.overview.activityLogs || [];
+    actList.innerHTML = logs.length
+      ? logs.slice(0, 25).map(l => `
+          <div class="job-item">
+            <div>
+              <strong>${esc(l.action)} (${esc(l.entity_type)} #${esc(l.entity_id)})</strong>
+              <div style="font-size:12px;color:#5a695f;">By ${esc(l.actor)} • ${new Date(l.created_at).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' })}</div>
+            </div>
+          </div>
+        `).join('')
+      : `<div class="empty-msg">কোনো Activity Log নেই।</div>`;
+  }
+}
+
+async function handleReviewSave(revId, btn) {
+  const appChk = document.querySelector(`[data-rev-approved="${CSS.escape(revId)}"]`);
+  const repIn = document.querySelector(`[data-rev-reply="${CSS.escape(revId)}"]`);
+  btn.disabled = true;
+  try {
+    await apiJson(`/api/admin/reviews/${encodeURIComponent(revId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify({
+        is_approved: Boolean(appChk?.checked),
+        admin_reply: repIn?.value.trim() || ''
+      })
+    });
+    setToast('রিভিউ আপডেট হয়েছে।');
+    await loadOverview();
+  } catch (err) {
+    setToast(err.message, true);
+  } finally {
+    btn.disabled = false;
   }
 }
 
