@@ -1,0 +1,22 @@
+{
+  "name": "alljobs-importer",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local-only Alljobs government job circular scraper & PDF extractor (NOT deployed to Vercel)",
+  "main": "run.js",
+  "scripts": {
+    "import": "node run.js --all",
+    "dry-run": "node run.js --all --dry-run",
+    "extract": "node extract_pending.js",
+    "ocr": "node ocr_extract.js"
+  },
+  "dependencies": {
+    "@napi-rs/canvas": "^1.2.1",
+    "@supabase/supabase-js": "2.120.0",
+    "dotenv": "18.0.10",
+    "pdf-lib": "^1.17.1",
+    "pdf2pic": "^3.2.0",
+    "pdfjs-dist": "^4.10.38",
+    "tesseract.js": "^7.0.0"
+  }
+}

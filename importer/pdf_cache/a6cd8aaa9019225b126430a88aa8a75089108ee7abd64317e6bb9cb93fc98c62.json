@@ -1,0 +1,411 @@
+{
+  "sha256": "a6cd8aaa9019225b126430a88aa8a75089108ee7abd64317e6bb9cb93fc98c62",
+  "pdfUrl": "https://alljobs.teletalk.com.bd/media/public/uploads/governments/jobs/advertisement-1796274027383.pdf",
+  "extractedAt": "2026-12-04T19:00:00.000Z",
+  "memoNo": "ডিজি-১৭৪০/২৬ (১২\"×৮\")",
+  "ministryBn": "প্রধানমন্ত্রীর কার্যালয়",
+  "ministryEn": "Prime Minister's Office",
+  "organizationBn": "প্রধানমন্ত্রীর কার্যালয়ের অধীন একটি অধিদপ্তর (NDR)",
+  "organizationEn": "Prime Minister's Office(NDR)",
+  "publishedDateText": "০৩/১২/২০২৬ খ্রিঃ",
+  "startDateBn": "০৩ ডিসেম্বর ২০২৬, রাত ৮:০০",
+  "startDateEn": "03 Dec 2026, 8:00 PM",
+  "deadlineDateBn": "২৩ ডিসেম্বর ২০২৬, রাত ৮:০০",
+  "deadlineDateEn": "23 Dec 2026, 8:00 PM",
+  "applyUrl": "https://ndr.teletalk.com.bd",
+  "ageConditionBn": "০১/১১/২০২৬ তারিখে ১৮ থেকে সর্বোচ্চ ৩২ বছর (প্রযোজ্য ক্ষেত্রে বিভাগীয় প্রার্থীদের জন্য ৪০ বছর পর্যন্ত শিথিলযোগ্য)",
+  "ageConditionEn": "18 to max 32 years as of 01 Nov 2026 (up to 40 years for departmental candidates where applicable)",
+  "smsInstructionsBn": "প্রথম SMS: NDR<Space>User ID লিখে 16222 নম্বরে পাঠান। দ্বিতীয় SMS: NDR<Space>YES<Space>PIN লিখে 16222 নম্বরে পাঠান (অবশ্যই আবেদন জমার ৭২ ঘণ্টার মধ্যে, সর্বশেষ ২৬/১২/২০২৬ রাত ৮:০০)।",
+  "generalConditionsBn": [
+    "অনলাইন আবেদন ও ফি প্রদানের মাধ্যম: http://ndr.teletalk.com.bd এবং Teletalk প্রিপেইড SMS (16222)",
+    "আবেদনের ৭২ ঘণ্টার মধ্যে পরীক্ষার ফি জমা দিতে হবে (সর্বশেষ ২৬/১২/২০২৬ রাত ৮:০০)",
+    "রঙিন ছবি (৩০০×৩০০ পিক্সেল) ও স্বাক্ষর (৩০০×৮০ পিক্সেল) আপলোড এবং Applicant's Copy সংরক্ষণ আবশ্যক"
+  ],
+  "generalConditionsEn": [
+    "Online apply & fee portal: http://ndr.teletalk.com.bd via Teletalk prepaid SMS (16222)",
+    "Exam fee must be paid within 72 hours of submission (latest 26 Dec 2026, 8:00 PM)",
+    "Color photo (300x300 px) and signature (300x80 px) required; preserve Applicant's Copy"
+  ],
+  "positions": [
+    {
+      "serial": 1,
+      "titleBn": "সহকারী পরিচালক",
+      "titleEn": "Assistant Director",
+      "vacanciesBn": "১৫৮টি",
+      "vacanciesEn": "158",
+      "gradeBn": "গ্রেড-৯",
+      "gradeEn": "Grade 9",
+      "salaryBn": "২২,০০০–৫৩,০৬০/- টাকা",
+      "salaryEn": "BDT 22,000–53,060",
+      "examFeeBdt": 200,
+      "examFeeTextBn": "৳২০০/- (+ টেলিটক চার্জ)",
+      "requirementsBn": [
+        "কোনো স্বীকৃত বিশ্ববিদ্যালয় হতে প্রথম শ্রেণি বা সমমানের সিজিপিএসহ স্নাতকোত্তর ডিগ্রি অথবা অন্যূন দ্বিতীয় শ্রেণি বা সমমানের সিজিপিএসহ স্নাতক (সম্মান) ডিগ্রি।",
+        "কম্পিউটার চালনায় দক্ষতা।"
+      ],
+      "requirementsEn": [
+        "Master's degree with 1st class/CGPA or 4-year Honours degree with at least 2nd class/CGPA from a recognized university.",
+        "Proficiency in computer operation."
+      ]
+    },
+    {
+      "serial": 2,
+      "titleBn": "টেলিফোন ইঞ্জিনিয়ার",
+      "titleEn": "Telephone Engineer",
+      "vacanciesBn": "০১টি",
+      "vacanciesEn": "01",
+      "gradeBn": "গ্রেড-৯",
+      "gradeEn": "Grade 9",
+      "salaryBn": "২২,০০০–৫৩,০৬০/- টাকা",
+      "salaryEn": "BDT 22,000–53,060",
+      "examFeeBdt": 200,
+      "examFeeTextBn": "৳২০০/- (+ টেলিটক চার্জ)",
+      "requirementsBn": [
+        "কোনো স্বীকৃত বিশ্ববিদ্যালয় হতে টেলিকমিউনিকেশন ইঞ্জিনিয়ারিং অথবা ইলেকট্রিক্যাল এন্ড ইলেকট্রনিক্স ইঞ্জিনিয়ারিং-এ স্নাতক ডিগ্রি।"
+      ],
+      "requirementsEn": [
+        "Bachelor's degree in Telecommunication Engineering or Electrical & Electronic Engineering (EEE) from a recognized university."
+      ]
+    },
+    {
+      "serial": 3,
+      "titleBn": "সহকারী প্রোগ্রামার",
+      "titleEn": "Assistant Programmer",
+      "vacanciesBn": "০১টি",
+      "vacanciesEn": "01",
+      "gradeBn": "গ্রেড-৯",
+      "gradeEn": "Grade 9",
+      "salaryBn": "২২,০০০–৫৩,০৬০/- টাকা",
+      "salaryEn": "BDT 22,000–53,060",
+      "examFeeBdt": 200,
+      "examFeeTextBn": "৳২০০/- (+ টেলিটক চার্জ)",
+      "requirementsBn": [
+        "কোনো স্বীকৃত বিশ্ববিদ্যালয় হতে কম্পিউটার সায়েন্স/কম্পিউটার সায়েন্স এন্ড ইঞ্জিনিয়ারিং/ইলেকট্রিক্যাল এন্ড ইলেকট্রনিক্স ইঞ্জিনিয়ারিং/ইনফরমেশন এন্ড কমিউনিকেশন টেকনোলজি সংশ্লিষ্ট বিষয়ে অন্যূন দ্বিতীয় শ্রেণি বা সমমানের সিজিপিএ সহ স্নাতক (সম্মান) বা সমমানের ডিগ্রি।"
+      ],
+      "requirementsEn": [
+        "Bachelor's (Honours) or equivalent degree with at least 2nd class/CGPA in CS / CSE / EEE / ICT from a recognized university."
+      ]
+    },
+    {
+      "serial": 4,
+      "titleBn": "ফিল্ড অফিসার",
+      "titleEn": "Field Officer",
+      "vacanciesBn": "৯৩টি",
+      "vacanciesEn": "93",
+      "gradeBn": "গ্রেড-১০",
+      "gradeEn": "Grade 10",
+      "salaryBn": "১৬,০০০–৩৮,৬৪০/- টাকা",
+      "salaryEn": "BDT 16,000–38,640",
+      "examFeeBdt": 200,
+      "examFeeTextBn": "৳২০০/- (+ টেলিটক চার্জ)",
+      "requirementsBn": [
+        "কোনো স্বীকৃত বিশ্ববিদ্যালয় হতে দ্বিতীয় শ্রেণির স্নাতক বা সমমানের ডিগ্রি।",
+        "কম্পিউটার চালনায় দক্ষতা।",
+        "উচ্চতা: পুরুষদের ক্ষেত্রে অন্যূন ৫ ফুট ৩ ইঞ্চি এবং মহিলাদের ক্ষেত্রে অন্যূন ৫ ফুট।",
+        "বুকের মাপ: মহিলা ও পুরুষ উভয়ের ক্ষেত্রে ৩০–৩২ ইঞ্চি (সম্প্রসারিত)।"
+      ],
+      "requirementsEn": [
+        "Bachelor's or equivalent degree with 2nd class from a recognized university.",
+        "Computer operation skills.",
+        "Minimum height: Male 5 ft 3 in, Female 5 ft 0 in; Chest (Male & Female): 30–32 in (expanded)."
+      ]
+    },
+    {
+      "serial": 5,
+      "titleBn": "কম্পিউটার অপারেটর",
+      "titleEn": "Computer Operator",
+      "vacanciesBn": "০৪টি",
+      "vacanciesEn": "04",
+      "gradeBn": "গ্রেড-১৩",
+      "gradeEn": "Grade 13",
+      "salaryBn": "১১,০০০–২৬,৫৯০/- টাকা",
+      "salaryEn": "BDT 11,000–26,590",
+      "examFeeBdt": 100,
+      "examFeeTextBn": "৳১০০/- (+ টেলিটক চার্জ)",
+      "requirementsBn": [
+        "কোনো স্বীকৃত বিশ্ববিদ্যালয় হতে বিজ্ঞান বিভাগে স্নাতক (সম্মান) বা সমমানের ডিগ্রি।",
+        "কম্পিউটার চালনায় দক্ষতা।"
+      ],
+      "requirementsEn": [
+        "Bachelor's (Honours) or equivalent degree in Science from a recognized university.",
+        "Proficiency in computer operation."
+      ]
+    },
+    {
+      "serial": 6,
+      "titleBn": "সাঁট-লিপিকার-কাম-কম্পিউটার অপারেটর",
+      "titleEn": "Stenographer-cum-Computer Operator",
+      "vacanciesBn": "০৩টি",
+      "vacanciesEn": "03",
+      "gradeBn": "গ্রেড-১৩",
+      "gradeEn": "Grade 13",
+      "salaryBn": "১১,০০০–২৬,৫৯০/- টাকা",
+      "salaryEn": "BDT 11,000–26,590",
+      "examFeeBdt": 100,
+      "examFeeTextBn": "৳১০০/- (+ টেলিটক চার্জ)",
+      "requirementsBn": [
+        "কোনো স্বীকৃত বিশ্ববিদ্যালয় হতে অন্যূন দ্বিতীয় শ্রেণি বা সমমানের সিজিপিএ-তে স্নাতক বা সমমানের ডিগ্রি।",
+        "সাঁটলিপিতে সর্বনিম্ন গতি: ইংরেজি প্রতি মিনিটে ৮০ শব্দ এবং বাংলা প্রতি মিনিটে ৫০ শব্দ।",
+        "কম্পিউটার মুদ্রাক্ষরে সর্বনিম্ন গতি: ইংরেজি প্রতি মিনিটে ৩০ শব্দ এবং বাংলা প্রতি মিনিটে ২৫ শব্দ।",
+        "কম্পিউটারে ওয়ার্ড প্রসেসিং, ই-মেইল, ফ্যাক্স মেশিন ইত্যাদি চালনায় দক্ষতা ও অভিজ্ঞতা।",
+        "বিভাগীয় প্রার্থীদের ক্ষেত্রে বয়সসীমা ৪০ বছর পর্যন্ত শিথিলযোগ্য।"
+      ],
+      "requirementsEn": [
+        "Bachelor's or equivalent degree with at least 2nd class/CGPA from a recognized university.",
+        "Shorthand speed: English 80 wpm, Bangla 50 wpm; Typing speed: English 30 wpm, Bangla 25 wpm.",
+        "Proficiency in Word Processing, Email, Fax & computer operation.",
+        "Age limit relaxed up to 40 years for departmental candidates."
+      ]
+    },
+    {
+      "serial": 7,
+      "titleBn": "অ্যাকাউন্ট্যান্ট-কাম-ক্যাশিয়ার",
+      "titleEn": "Accountant-cum-Cashier",
+      "vacanciesBn": "০৭টি",
+      "vacanciesEn": "07",
+      "gradeBn": "গ্রেড-১৩",
+      "gradeEn": "Grade 13",
+      "salaryBn": "১১,০০০–২৬,৫৯০/- টাকা",
+      "salaryEn": "BDT 11,000–26,590",
+      "examFeeBdt": 100,
+      "examFeeTextBn": "৳১০০/- (+ টেলিটক চার্জ)",
+      "requirementsBn": [
+        "কোনো স্বীকৃত বিশ্ববিদ্যালয় হতে বাণিজ্য বিভাগে দ্বিতীয় শ্রেণির স্নাতক ডিগ্রি।",
+        "কম্পিউটার চালনায় দক্ষতা।"
+      ],
+      "requirementsEn": [
+        "Bachelor's degree in Commerce/Business with 2nd class from a recognized university.",
+        "Proficiency in computer operation."
+      ]
+    },
+    {
+      "serial": 8,
+      "titleBn": "কম্পিউটার টেকনিশিয়ান",
+      "titleEn": "Computer Technician",
+      "vacanciesBn": "০১টি",
+      "vacanciesEn": "01",
+      "gradeBn": "গ্রেড-১৪",
+      "gradeEn": "Grade 14",
+      "salaryBn": "১০,২০০–২৪,৬৮০/- টাকা",
+      "salaryEn": "BDT 10,200–24,680",
+      "examFeeBdt": 100,
+      "examFeeTextBn": "৳১০০/- (+ টেলিটক চার্জ)",
+      "requirementsBn": [
+        "কোনো স্বীকৃত বোর্ড হতে উচ্চ মাধ্যমিক সার্টিফিকেট বা সমমানের পরীক্ষায় উত্তীর্ণ।",
+        "সংশ্লিষ্ট বিষয়ে ২ (দুই) বছরের ট্রেড কোর্স সার্টিফিকেট।",
+        "কম্পিউটার চালনায় দক্ষতা।"
+      ],
+      "requirementsEn": [
+        "HSC or equivalent pass from a recognized board.",
+        "2-year Trade Course Certificate in related field.",
+        "Computer operation skills."
+      ]
+    },
+    {
+      "serial": 9,
+      "titleBn": "ফটোগ্রাফার",
+      "titleEn": "Photographer",
+      "vacanciesBn": "০২টি",
+      "vacanciesEn": "02",
+      "gradeBn": "গ্রেড-১৪",
+      "gradeEn": "Grade 14",
+      "salaryBn": "১০,২০০–২৪,৬৮০/- টাকা",
+      "salaryEn": "BDT 10,200–24,680",
+      "examFeeBdt": 100,
+      "examFeeTextBn": "৳১০০/- (+ টেলিটক চার্জ)",
+      "requirementsBn": [
+        "কোনো স্বীকৃত বোর্ড হতে উচ্চ মাধ্যমিক সার্টিফিকেট বা সমমানের পরীক্ষায় উত্তীর্ণ।",
+        "বিভিন্ন ধরনের ক্যামেরা পরিচালনা ও ফটোগ্রাফিতে প্রশিক্ষণপ্রাপ্ত এবং ডার্করুম, কেমিক্যাল ব্যবহার ও ফটোগ্রাফিক ল্যাবরেটরি পরিচালনায় অভিজ্ঞতা।",
+        "কম্পিউটার চালনায় দক্ষতা।"
+      ],
+      "requirementsEn": [
+        "HSC or equivalent pass from a recognized board.",
+        "Trained in camera operation & photography with experience in darkroom, chemicals & photo lab.",
+        "Computer operation skills."
+      ]
+    },
+    {
+      "serial": 10,
+      "titleBn": "সাঁট-মুদ্রাক্ষরিক-কাম-কম্পিউটার অপারেটর",
+      "titleEn": "Steno-Typist-cum-Computer Operator",
+      "vacanciesBn": "২০টি",
+      "vacanciesEn": "20",
+      "gradeBn": "গ্রেড-১৪",
+      "gradeEn": "Grade 14",
+      "salaryBn": "১০,২০০–২৪,৬৮০/- টাকা",
+      "salaryEn": "BDT 10,200–24,680",
+      "examFeeBdt": 100,
+      "examFeeTextBn": "৳১০০/- (+ টেলিটক চার্জ)",
+      "requirementsBn": [
+        "কোনো স্বীকৃত বিশ্ববিদ্যালয় হতে অন্যূন দ্বিতীয় শ্রেণি বা সমমানের সিজিপিএ-তে স্নাতক বা সমমানের ডিগ্রি।",
+        "সাঁটলিপিতে সর্বনিম্ন গতি: ইংরেজি ৭০ শব্দ ও বাংলা ৪৫ শব্দ/মিনিট।",
+        "কম্পিউটার মুদ্রাক্ষরে সর্বনিম্ন গতি: ইংরেজি ৩০ শব্দ ও বাংলা ২৫ শব্দ/মিনিট।",
+        "কম্পিউটারে ওয়ার্ড প্রসেসিং, ই-মেইল, ফ্যাক্স মেশিন চালনায় দক্ষতা।",
+        "বিভাগীয় প্রার্থীদের ক্ষেত্রে বয়সসীমা ৪০ বছর পর্যন্ত শিথিলযোগ্য।"
+      ],
+      "requirementsEn": [
+        "Bachelor's or equivalent degree with at least 2nd class/CGPA from a recognized university.",
+        "Shorthand speed: English 70 wpm, Bangla 45 wpm; Typing speed: English 30 wpm, Bangla 25 wpm.",
+        "Proficiency in Word Processing, Email, Fax & computer operation.",
+        "Age limit relaxed up to 40 years for departmental candidates."
+      ]
+    },
+    {
+      "serial": 11,
+      "titleBn": "ওয়্যারলেস অপারেটর",
+      "titleEn": "Wireless Operator",
+      "vacanciesBn": "২৩টি",
+      "vacanciesEn": "23",
+      "gradeBn": "গ্রেড-১৫",
+      "gradeEn": "Grade 15",
+      "salaryBn": "৯,৭০০–২৩,৪৯০/- টাকা",
+      "salaryEn": "BDT 9,700–23,490",
+      "examFeeBdt": 50,
+      "examFeeTextBn": "৳৫০/- (+ টেলিটক চার্জ)",
+      "requirementsBn": [
+        "কোনো স্বীকৃত বোর্ড হতে উচ্চ মাধ্যমিক সার্টিফিকেট বা সমমানের পরীক্ষায় উত্তীর্ণ।",
+        "রেডিও ও বেতার যন্ত্রপাতি এবং বেতারযন্ত্রে যোগাযোগের নিয়মাবলী সম্বন্ধে মৌলিক জ্ঞান।",
+        "মোস টেলিপ্রিন্টারে প্রতি মিনিটে ২০টি শব্দ গ্রহণ ও প্রেরণের সক্ষমতা এবং ডেটা এন্ট্রি চালনায় দক্ষতা (সশস্ত্র বাহিনী/পুলিশের প্রাক্তন সদস্যদের ক্ষেত্রে শিথিলযোগ্য)।"
+      ],
+      "requirementsEn": [
+        "HSC or equivalent pass from a recognized board.",
+        "Basic knowledge of radio/wireless equipment & communication rules.",
+        "Morse teleprinter 20 wpm & Data Entry proficiency (relaxed for former Armed Forces/Police wireless personnel)."
+      ]
+    },
+    {
+      "serial": 12,
+      "titleBn": "অফিস সহকারী-কাম-কম্পিউটার মুদ্রাক্ষরিক",
+      "titleEn": "Office Assistant-cum-Computer Typist",
+      "vacanciesBn": "৫৪টি",
+      "vacanciesEn": "54",
+      "gradeBn": "গ্রেড-১৬",
+      "gradeEn": "Grade 16",
+      "salaryBn": "৯,৩০০–২২,৪৯০/- টাকা",
+      "salaryEn": "BDT 9,300–22,490",
+      "examFeeBdt": 50,
+      "examFeeTextBn": "৳৫০/- (+ টেলিটক চার্জ)",
+      "requirementsBn": [
+        "কোনো স্বীকৃত বোর্ড হতে অন্যূন দ্বিতীয় বিভাগ বা সমমানের জিপিএ-তে উচ্চ মাধ্যমিক সার্টিফিকেট বা সমমানের পরীক্ষায় উত্তীর্ণ।",
+        "কম্পিউটারে ওয়ার্ড প্রসেসিং, ই-মেইল, ফ্যাক্স মেশিন ইত্যাদি চালনায় দক্ষতা ও অভিজ্ঞতা।",
+        "কম্পিউটার মুদ্রাক্ষরে সর্বনিম্ন গতি: ইংরেজি প্রতি মিনিটে ২০ শব্দ এবং বাংলা প্রতি মিনিটে ২০ শব্দ।",
+        "বিভাগীয় প্রার্থীদের ক্ষেত্রে বয়সসীমা ৪০ বছর পর্যন্ত শিথিলযোগ্য।"
+      ],
+      "requirementsEn": [
+        "HSC or equivalent pass with at least 2nd division/GPA from a recognized board.",
+        "Computer typing speed: English 20 wpm, Bangla 20 wpm; Word Processing, Email & Fax skills.",
+        "Age limit relaxed up to 40 years for departmental candidates."
+      ]
+    },
+    {
+      "serial": 13,
+      "titleBn": "গাড়িচালক",
+      "titleEn": "Driver",
+      "vacanciesBn": "১২টি",
+      "vacanciesEn": "12",
+      "gradeBn": "গ্রেড-১৬",
+      "gradeEn": "Grade 16",
+      "salaryBn": "৯,৩০০–২২,৪৯০/- টাকা",
+      "salaryEn": "BDT 9,300–22,490",
+      "examFeeBdt": 50,
+      "examFeeTextBn": "৳৫০/- (+ টেলিটক চার্জ)",
+      "requirementsBn": [
+        "কোনো স্বীকৃত বোর্ড হতে জুনিয়র স্কুল সার্টিফিকেট (JSC) বা সমমানের পরীক্ষায় উত্তীর্ণ।",
+        "হালকা গাড়ি চালনায় বৈধ হালকা ড্রাইভিং লাইসেন্স।",
+        "অভিজ্ঞতাসম্পন্ন চালকগণ অগ্রাধিকার পাবেন।"
+      ],
+      "requirementsEn": [
+        "JSC or equivalent pass from a recognized board.",
+        "Valid Light Driving License for light vehicles.",
+        "Experienced drivers will get preference."
+      ]
+    },
+    {
+      "serial": 14,
+      "titleBn": "ফিল্ড স্টাফ",
+      "titleEn": "Field Staff",
+      "vacanciesBn": "২৮৮টি",
+      "vacanciesEn": "288",
+      "gradeBn": "গ্রেড-১৭",
+      "gradeEn": "Grade 17",
+      "salaryBn": "৯,০০০–২১,৮০০/- টাকা",
+      "salaryEn": "BDT 9,000–21,800",
+      "examFeeBdt": 50,
+      "examFeeTextBn": "৳৫০/- (+ টেলিটক চার্জ)",
+      "requirementsBn": [
+        "কোনো স্বীকৃত বোর্ড হতে মাধ্যমিক স্কুল সার্টিফিকেট (SSC) বা সমমানের পরীক্ষায় উত্তীর্ণ।",
+        "উচ্চতা: পুরুষদের ক্ষেত্রে অন্যূন ৫ ফুট ৪ ইঞ্চি এবং মহিলাদের ক্ষেত্রে অন্যূন ৫ ফুট।",
+        "বুকের মাপ: পুরুষ ও মহিলা উভয়ের ক্ষেত্রে ৩১–৩৩ ইঞ্চি (সম্প্রসারিত)।"
+      ],
+      "requirementsEn": [
+        "SSC or equivalent pass from a recognized board.",
+        "Minimum height: Male 5 ft 4 in, Female 5 ft 0 in; Chest (Male & Female): 31–33 in (expanded)."
+      ]
+    },
+    {
+      "serial": 15,
+      "titleBn": "ডেসপ্যাচ রাইডার",
+      "titleEn": "Dispatch Rider",
+      "vacanciesBn": "০২টি",
+      "vacanciesEn": "02",
+      "gradeBn": "গ্রেড-১৮",
+      "gradeEn": "Grade 18",
+      "salaryBn": "৮,৮০০–২১,৩১০/- টাকা",
+      "salaryEn": "BDT 8,800–21,310",
+      "examFeeBdt": 50,
+      "examFeeTextBn": "৳৫০/- (+ টেলিটক চার্জ)",
+      "requirementsBn": [
+        "কোনো স্বীকৃত বোর্ড হতে অন্যূন দ্বিতীয় বিভাগ বা সমমানের জিপিএ-তে মাধ্যমিক স্কুল সার্টিফিকেট (SSC) বা সমমানের পরীক্ষায় উত্তীর্ণ।",
+        "মোটরসাইকেল চালনায় বাংলাদেশ সড়ক পরিবহন কর্তৃপক্ষ (BRTA) প্রদত্ত বৈধ ড্রাইভিং লাইসেন্স।",
+        "কম্পিউটার ব্যবহারে দক্ষতা।"
+      ],
+      "requirementsEn": [
+        "SSC or equivalent pass with at least 2nd division/GPA from a recognized board.",
+        "Valid BRTA Motorcycle Driving License.",
+        "Proficiency in computer usage."
+      ]
+    },
+    {
+      "serial": 16,
+      "titleBn": "ডার্করুম অ্যাসিস্ট্যান্ট",
+      "titleEn": "Darkroom Assistant",
+      "vacanciesBn": "০১টি",
+      "vacanciesEn": "01",
+      "gradeBn": "গ্রেড-১৮",
+      "gradeEn": "Grade 18",
+      "salaryBn": "৮,৮০০–২১,৩১০/- টাকা",
+      "salaryEn": "BDT 8,800–21,310",
+      "examFeeBdt": 50,
+      "examFeeTextBn": "৳৫০/- (+ টেলিটক চার্জ)",
+      "requirementsBn": [
+        "কোনো স্বীকৃত বোর্ড হতে মাধ্যমিক স্কুল সার্টিফিকেট (SSC) বা সমমানের পরীক্ষায় উত্তীর্ণ।",
+        "ফটোগ্রাফিক ল্যাবরেটরিতে ডার্করুমে ০৩ (তিন) বছরের কাজের অভিজ্ঞতা এবং ক্যামেরা পরিচালনা ও ছবি মুদ্রণ পদ্ধতি সম্পর্কে বাস্তব জ্ঞান।",
+        "কম্পিউটার ব্যবহারে দক্ষতা।"
+      ],
+      "requirementsEn": [
+        "SSC or equivalent pass from a recognized board.",
+        "3 years experience in photographic darkroom laboratory + practical knowledge of camera & photo printing.",
+        "Proficiency in computer usage."
+      ]
+    },
+    {
+      "serial": 17,
+      "titleBn": "অফিস সহায়ক",
+      "titleEn": "Office Support Staff",
+      "vacanciesBn": "৭৬টি",
+      "vacanciesEn": "76",
+      "gradeBn": "গ্রেড-২০",
+      "gradeEn": "Grade 20",
+      "salaryBn": "৮,২৫০–২০,০১০/- টাকা",
+      "salaryEn": "BDT 8,250–20,010",
+      "examFeeBdt": 50,
+      "examFeeTextBn": "৳৫০/- (+ টেলিটক চার্জ)",
+      "requirementsBn": [
+        "কোনো স্বীকৃত বোর্ড হতে মাধ্যমিক স্কুল সার্টিফিকেট (SSC) বা সমমানের পরীক্ষায় উত্তীর্ণ।"
+      ],
+      "requirementsEn": [
+        "SSC or equivalent pass from a recognized board."
+      ]
+    }
+  ]
+}

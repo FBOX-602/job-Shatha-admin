@@ -1,0 +1,42 @@
+{
+  "sha256": "7b9f5220dcd2c523618f905cf88c6087228feff8bb0fe22372e35cad0ebeac64",
+  "pdfUrl": "https://alljobs.teletalk.com.bd/media/public/uploads/governments/jobs/advertisement-1794975113802.pdf",
+  "extractedAt": "2026-12-08T19:39:05.650Z",
+  "pageCount": 3,
+  "memoNo": "",
+  "ministryBn": "Bangladesh Armed Services Board(BASB)",
+  "ministryEn": "Bangladesh Armed Services Board(BASB)",
+  "organizationBn": "Bangladesh Armed Services Board(BASB)",
+  "organizationEn": "Bangladesh Armed Services Board(BASB)",
+  "publishedDateText": "",
+  "startDateBn": "",
+  "startDateEn": "",
+  "deadlineDateBn": "",
+  "deadlineDateEn": "",
+  "applyUrl": "",
+  "ageConditionBn": "",
+  "ageConditionEn": "",
+  "smsInstructionsBn": "",
+  "generalConditionsBn": [],
+  "generalConditionsEn": [],
+  "positions": [
+    {
+      "serial": 1,
+      "titleBn": "সচিব",
+      "titleEn": "Secretary",
+      "vacanciesBn": "04",
+      "vacanciesEn": "04",
+      "gradeBn": "",
+      "gradeEn": "",
+      "salaryBn": "",
+      "salaryEn": "",
+      "examFeeBdt": 0,
+      "examFeeTextBn": "",
+      "requirementsBn": [],
+      "requirementsEn": [],
+      "dutiesBn": "",
+      "dutiesEn": "",
+      "specialConditionsBn": []
+    }
+  ]
+}

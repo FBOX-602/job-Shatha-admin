@@ -8,3 +8,4 @@ node_modules/
 importer/pdf_pending/
 importer/*.traineddata
 importer/ocr_cache/
+importer/node_modules/
