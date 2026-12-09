@@ -293,6 +293,153 @@ function collectJobFormPayload() {
   };
 }
 
+function openOrderDetailsModal(orderId) {
+  const order = (state.overview.orders || []).find(o => o.order_id === orderId);
+  const modal = $('#orderDetailsModal');
+  const body = $('#orderDetailsBody');
+  if (!modal || !body || !order) return;
+
+  const profileByUser = new Map((state.overview.profiles || []).map(p => [p.id, p]));
+  const prof = profileByUser.get(order.user_id);
+  const items = Array.isArray(order.items) ? order.items : [];
+  const apps = (state.overview.applications || []).filter(a => a.order_id === order.order_id);
+  const delivByApp = new Map((state.overview.deliveries || []).map(d => [d.application_id, d]));
+  const docs = (state.overview.documents || []).filter(d => d.user_id === order.user_id);
+
+  const created = order.created_at
+    ? new Date(order.created_at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })
+    : '-';
+
+  $('#orderDetailsTitle').textContent = `অর্ডার ডিটেইলস — #${order.order_id}`;
+  $('#orderDetailsSub').textContent = `${order.customer_name || prof?.full_name || order.client_code || 'ক্লায়েন্ট'} • ${created}`;
+  body.dataset.orderId = order.order_id;
+
+  const field = (label, value) => `
+    <div class="field">
+      <label>${esc(label)}</label>
+      <div style="padding:9px 11px;border:1px solid var(--border);border-radius:10px;background:#f8fbf9;font-weight:600;">
+        ${value === '' || value === null || value === undefined ? '-' : value}
+      </div>
+    </div>`;
+
+  const itemRows = items.length
+    ? items.map(it => `
+        <tr>
+          <td>${esc(it.title || it.titleEn || `Item #${it.id}`)}</td>
+          <td>${it.id ?? '-'}</td>
+          <td>৳${Number(it.fee || 0)}</td>
+        </tr>`).join('')
+    : `<tr><td colspan="3" style="text-align:center;color:#5a695f;">কোনো আইটেম নেই।</td></tr>`;
+
+  const appRows = apps.length
+    ? apps.map(app => {
+        const deliv = delivByApp.get(app.id);
+        const appStatus = APP_WORK_STATUS_LIST.includes(app.status) ? app.status : 'Pending';
+        return `
+          <tr>
+            <td>
+              <strong>${esc(app.app_code || '-')}</strong><br />
+              <small>${esc(app.job_title || '-')}</small>
+            </td>
+            <td>${esc(app.organization_name || '-')}</td>
+            <td>${esc(appStatus)}</td>
+            <td>৳${Number(app.fee || 0)}</td>
+            <td>${deliv ? `✓ ডেলিভারি রেডি` : '—'}</td>
+          </tr>`;
+      }).join('')
+    : `<tr><td colspan="5" style="text-align:center;color:#5a695f;">এই অর্ডারে কোনো আবেদন সারি নেই।</td></tr>`;
+
+  const reqData = order.service_request_data && typeof order.service_request_data === 'object'
+    ? Object.entries(order.service_request_data)
+    : [];
+
+  body.innerHTML = `
+    <div class="form-grid" style="margin-bottom:16px;">
+      ${field('অর্ডার আইডি', `<code>${esc(order.order_id)}</code>`)}
+      ${field('অর্ডারের তারিখ', esc(created))}
+      ${field('অর্ডার টাইপ', esc(order.order_type === 'digital_service' ? 'ডিজিটাল সার্ভিস' : 'জব বান্ডল'))}
+      ${field('ক্লায়েন্ট কোড', esc(order.client_code || prof?.client_code || '-'))}
+      ${field('কাস্টমারের নাম', esc(order.customer_name || prof?.full_name || '-'))}
+      ${field('মোবাইল নম্বর', esc(order.phone_number || prof?.mobile_number || '-'))}
+      ${field('ইমেইল', esc(order.email || prof?.email || '-'))}
+      ${field('পেমেন্ট মেথড', esc(order.payment_method || '-'))}
+      ${field('ট্রানজেকশন আইডি', `<code>${esc(order.trx_id || '-')}</code>`)}
+      ${field('পেমেন্ট স্ট্যাটাস', esc(order.payment_status || 'Pending'))}
+      ${field('ওয়ার্ক স্ট্যাটাস', esc(order.work_status || 'Pending'))}
+      ${field('Sheet সিঙ্ক', esc(order.sheet_sync_status || '—'))}
+      ${field('মোট টাকা', `৳${Number(order.amount || 0)}`)}
+      ${field('প্রথমগত মোট', `৳${Number(order.original_amount || order.amount || 0)}`)}
+      ${field('প্রমো কোড', order.promo_code ? `${esc(order.promo_code)} (-৳${Number(order.discount_amount || 0)})` : '')}
+      ${field('অ্যাডমিন নোট', esc(order.admin_notes || ''))}
+    </div>
+
+    ${
+      reqData.length
+        ? `<div class="card" style="margin-bottom:16px;padding:14px 16px;">
+             <h3 style="margin:0 0 10px;font-size:15px;">সার্ভিস রিকোয়েস্ট তথ্য</h3>
+             <div class="form-grid">
+               ${reqData
+                 .map(([k, v]) => field(k, esc(typeof v === 'object' ? JSON.stringify(v) : String(v ?? ''))))
+                 .join('')}
+             </div>
+           </div>`
+        : ''
+    }
+
+    <h3 style="font-size:15px;margin:0 0 8px;">অর্ডারকৃত আবেদন / সার্ভিস</h3>
+    <div class="table-wrap" style="margin-bottom:16px;">
+      <table>
+        <thead>
+          <tr><th>আইটেম</th><th>Job ID</th><th>ফি</th></tr>
+        </thead>
+        <tbody>${itemRows}</tbody>
+      </table>
+    </div>
+
+    <h3 style="font-size:15px;margin:0 0 8px;">আবেদন ট্র্যাকিং</h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>কোড ও পদ</th><th>প্রতিষ্ঠান</th><th>স্ট্যাটাস</th><th>ফি</th><th>ডেলিভারি</th></tr>
+        </thead>
+        <tbody>${appRows}</tbody>
+      </table>
+    </div>
+
+    ${
+      docs.length
+        ? `<h3 style="font-size:15px;margin:18px 0 8px;">ক্লায়েন্টের আপলোড করা ফাইল</h3>
+           <div class="table-wrap">
+             <table>
+               <thead><tr><th>ফাইলের নাম</th><th>ধরন</th><th>আপলোড</th></tr></thead>
+               <tbody>
+                 ${docs
+                   .map(
+                     d => `<tr>
+                       <td>${esc(d.file_name || '-')}</td>
+                       <td>${esc(d.doc_type || '-')}</td>
+                       <td>${d.created_at ? esc(new Date(d.created_at).toLocaleString('en-GB')) : '-'}</td>
+                     </tr>`
+                   )
+                   .join('')}
+               </tbody>
+             </table>
+           </div>`
+        : ''
+    }
+  `;
+
+  modal.hidden = false;
+  document.body.style.overflow = 'hidden';
+}
+
+function closeOrderDetailsModal() {
+  const modal = $('#orderDetailsModal');
+  if (!modal) return;
+  modal.hidden = true;
+  document.body.style.overflow = '';
+}
+
 function renderOrdersTable() {
   const tbody = $('#ordersBody');
   if (!tbody) return;
@@ -412,6 +559,13 @@ function renderOrdersTable() {
                 data-order-save="${esc(order.order_id)}"
               >
                 সেভ করুন
+              </button>
+              <button
+                type="button"
+                class="btn btn-light btn-xs"
+                data-order-details="${esc(order.order_id)}"
+              >
+                অর্ডার ডিটেইলস
               </button>
               <button
                 type="button"
@@ -796,12 +950,31 @@ function bindEvents() {
       handleOrderSave(saveBtn.dataset.orderSave, saveBtn);
       return;
     }
+    const detailsBtn = e.target.closest('[data-order-details]');
+    if (detailsBtn) {
+      openOrderDetailsModal(detailsBtn.dataset.orderDetails);
+      return;
+    }
     const manageBtn = e.target.closest('[data-order-manage]');
     if (manageBtn) {
       state.selectedOrderId = manageBtn.dataset.orderManage;
       renderOrderDetailCard();
       $('#orderDetailCard')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
+  });
+
+  $('#orderDetailsCloseBtn')?.addEventListener('click', closeOrderDetailsModal);
+  $('#orderDetailsDoneBtn')?.addEventListener('click', closeOrderDetailsModal);
+  $('#orderDetailsModal')?.addEventListener('click', e => {
+    if (e.target.id === 'orderDetailsModal') closeOrderDetailsModal();
+  });
+  $('#orderDetailsManageBtn')?.addEventListener('click', () => {
+    const orderId = $('#orderDetailsBody')?.dataset.orderId;
+    closeOrderDetailsModal();
+    if (!orderId) return;
+    state.selectedOrderId = orderId;
+    renderOrderDetailCard();
+    $('#orderDetailCard')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
 
   $('#orderDetailCloseBtn')?.addEventListener('click', () => {
