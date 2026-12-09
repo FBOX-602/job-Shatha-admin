@@ -187,7 +187,7 @@ function renderJobsList() {
     if (filter === 'open' && job.status !== 'open') return false;
     if (filter === 'soon' && job.status !== 'soon') return false;
     if (!query) return true;
-    const hay = `${job.title} ${job.titleEn} ${job.org} ${job.orgEn} ${job.short} ${job.shortEn} ${job.ministry}`.toLowerCase();
+    const hay = `${job.jobDesignation} ${job.jobDesignationEn} ${job.ministryCompanyName} ${job.ministryCompanyNameEn} ${job.jobId}`.toLowerCase();
     return hay.includes(query);
   });
 
@@ -203,29 +203,23 @@ function renderJobsList() {
         job.isActive === false
           ? `<span class="badge-draft">লুকানো (Hidden)</span>`
           : `<span class="badge-active">প্রকাশিত (Active)</span>`;
-      const statusBadge =
-        job.status === 'soon'
-          ? `<span class="badge badge-soon">শীঘ্রই শেষ</span>`
-          : `<span class="badge badge-open">আবেদন চলছে</span>`;
 
       return `
         <article class="job-item ${isEditing ? 'is-editing' : ''}">
           <div class="job-top">
             <div>
-              <h3 class="job-title">${esc(job.title)}</h3>
-              <div class="job-org">${esc(job.org)} (${esc(job.short || job.shortEn || '-')})</div>
+              <h3 class="job-title">${esc(job.jobDesignation)}</h3>
+              <div class="job-org">${esc(job.ministryCompanyName)}</div>
             </div>
             <div class="job-badges">
               ${activeBadge}
-              ${statusBadge}
             </div>
           </div>
 
           <div class="job-meta">
-            <span>ক্যাটাগরি: <strong>${esc(categoryLabel(job.category))}</strong></span>
-            <span>পদ: <strong>${esc(job.vacancies || '-')}</strong></span>
-            <span>ফি: <strong>৳${Number(job.fee || 0)}</strong></span>
-            <span>শেষ তারিখ: <strong>${esc(job.end || job.deadline || '-')}</strong></span>
+            <span>Job ID: <strong>${esc(job.jobId)}</strong></span>
+            <span>আবেদন শুরু: <strong>${esc(job.applyStartDate || '-')}</strong></span>
+            <span>আবেদন শেষ: <strong>${esc(job.applyEndDate || '-')}</strong></span>
           </div>
 
           <div class="job-actions">
@@ -251,44 +245,34 @@ function populateJobForm(job) {
   $('#jobFormHeading').textContent = job
     ? `বিজ্ঞপ্তি এডিট করছেন (#${job.id})`
     : 'নতুন চাকরির বিজ্ঞপ্তি যোগ করুন';
-  $('#jobFormSubmitBtn').textContent = job ? 'পরিবর্তন সেভ করুন' : 'বিজ্ঞপ্তি প্রকাশ করুন';
+  $('#jobFormSubmitBtn').textContent = job ? 'পরিবর্তন সেভ করুন' : 'বিজ্ঞপ্তি সেভ করুন';
   $('#jobFormCancelBtn').hidden = !job;
 
-  $('#fTitle').value = job?.title || '';
-  $('#fTitleEn').value = job?.titleEn || '';
-  $('#fOrg').value = job?.org || '';
-  $('#fOrgEn').value = job?.orgEn || '';
-  $('#fShort').value = job?.short || '';
-  $('#fShortEn').value = job?.shortEn || '';
-  $('#fMinistry').value = job?.ministry || '';
-  $('#fMinistryEn').value = job?.ministryEn || '';
-  $('#fCategory').value = job?.category || 'admin';
-  $('#fStatus').value = job?.status || 'open';
-  $('#fVacancies').value = job?.vacancies || '';
-  $('#fVacanciesEn').value = job?.vacanciesEn || '';
-  $('#fGrade').value = job?.grade || '';
-  $('#fGradeEn').value = job?.gradeEn || '';
-  $('#fSalary').value = job?.salary || '';
-  $('#fSalaryEn').value = job?.salaryEn || '';
-  $('#fStart').value = job?.start || '';
-  $('#fStartEn').value = job?.startEn || '';
-  $('#fEnd').value = job?.end || '';
-  $('#fEndEn').value = job?.endEn || '';
-  $('#fDeadline').value = job?.deadline || '';
-  $('#fDeadlineEn').value = job?.deadlineEn || '';
-  $('#fFee').value = job?.fee !== undefined ? String(job.fee) : '';
-  $('#fOfficial').value = job?.official || '';
-  $('#fDescription').value = job?.description || '';
-  $('#fDescriptionEn').value = job?.descriptionEn || '';
-  $('#fDuties').value = job?.duties || '';
-  $('#fDutiesEn').value = job?.dutiesEn || '';
-  $('#fRequirements').value = Array.isArray(job?.requirements)
-    ? job.requirements.join('\n')
-    : job?.requirements || '';
-  $('#fRequirementsEn').value = Array.isArray(job?.requirementsEn)
-    ? job.requirementsEn.join('\n')
-    : job?.requirementsEn || '';
-  $('#fIsActive').checked = job ? job.isActive !== false : true;
+  if (job) {
+    $('#fJobDesignation').value = job.jobDesignation || job.title || '';
+    $('#fJobDesignationEn').value = job.jobDesignationEn || job.titleEn || '';
+    $('#fMinistryCompanyName').value = job.ministryCompanyName || job.ministry || job.org || '';
+    $('#fMinistryCompanyNameEn').value = job.ministryCompanyNameEn || job.ministryEn || job.orgEn || '';
+    $('#fJobId').value = job.jobId || String(job.id);
+    $('#fApplyStartDate').value = job.applyStartDate || job.start || '';
+    $('#fApplyStartDateEn').value = job.applyStartDateEn || job.startEn || '';
+    $('#fApplyEndDate').value = job.applyEndDate || job.end || job.deadline || '';
+    $('#fApplyEndDateEn').value = job.applyEndDateEn || job.endEn || job.deadlineEn || '';
+    $('#fMinistryApplicationLink').value = job.ministryApplicationLink || job.official || '';
+    $('#fIsActive').checked = job.isActive !== false;
+  } else {
+    $('#fJobDesignation').value = '';
+    $('#fJobDesignationEn').value = '';
+    $('#fMinistryCompanyName').value = '';
+    $('#fMinistryCompanyNameEn').value = '';
+    $('#fJobId').value = '';
+    $('#fApplyStartDate').value = '';
+    $('#fApplyStartDateEn').value = '';
+    $('#fApplyEndDate').value = '';
+    $('#fApplyEndDateEn').value = '';
+    $('#fMinistryApplicationLink').value = '';
+    $('#fIsActive').checked = true;
+  }
 
   setJobFormMsg('');
   renderJobsList();
@@ -296,36 +280,15 @@ function populateJobForm(job) {
 
 function collectJobFormPayload() {
   return {
-    title: $('#fTitle').value.trim(),
-    titleEn: $('#fTitleEn').value.trim(),
-    org: $('#fOrg').value.trim(),
-    orgEn: $('#fOrgEn').value.trim(),
-    short: $('#fShort').value.trim(),
-    shortEn: $('#fShortEn').value.trim(),
-    ministry: $('#fMinistry').value.trim(),
-    ministryEn: $('#fMinistryEn').value.trim(),
-    category: $('#fCategory').value,
-    status: $('#fStatus').value,
-    vacancies: $('#fVacancies').value.trim(),
-    vacanciesEn: $('#fVacanciesEn').value.trim(),
-    grade: $('#fGrade').value.trim(),
-    gradeEn: $('#fGradeEn').value.trim(),
-    salary: $('#fSalary').value.trim(),
-    salaryEn: $('#fSalaryEn').value.trim(),
-    start: $('#fStart').value.trim(),
-    startEn: $('#fStartEn').value.trim(),
-    end: $('#fEnd').value.trim(),
-    endEn: $('#fEndEn').value.trim(),
-    deadline: $('#fDeadline').value.trim() || $('#fEnd').value.trim(),
-    deadlineEn: $('#fDeadlineEn').value.trim() || $('#fEndEn').value.trim(),
-    fee: Number($('#fFee').value || 0),
-    official: $('#fOfficial').value.trim(),
-    description: $('#fDescription').value.trim(),
-    descriptionEn: $('#fDescriptionEn').value.trim(),
-    duties: $('#fDuties').value.trim(),
-    dutiesEn: $('#fDutiesEn').value.trim(),
-    requirements: $('#fRequirements').value,
-    requirementsEn: $('#fRequirementsEn').value,
+    jobDesignation: $('#fJobDesignation').value.trim(),
+    jobDesignationEn: $('#fJobDesignationEn').value.trim(),
+    ministryCompanyName: $('#fMinistryCompanyName').value.trim(),
+    ministryCompanyNameEn: $('#fMinistryCompanyNameEn').value.trim(),
+    applyStartDate: $('#fApplyStartDate').value.trim(),
+    applyStartDateEn: $('#fApplyStartDateEn').value.trim(),
+    applyEndDate: $('#fApplyEndDate').value.trim(),
+    applyEndDateEn: $('#fApplyEndDateEn').value.trim(),
+    ministryApplicationLink: $('#fMinistryApplicationLink').value.trim(),
     isActive: $('#fIsActive').checked
   };
 }
@@ -712,7 +675,8 @@ async function handleToggleJobActive(jobId) {
 async function handleDeleteJob(jobId) {
   const job = (state.overview.jobs || []).find(j => Number(j.id) === Number(jobId));
   if (!job) return;
-  if (!window.confirm(`আপনি কি "${job.title}" বিজ্ঞপ্তিটি ডিলিট করতে চান?`)) return;
+  const label = job.jobDesignation || job.title || `#${job.id}`;
+  if (!window.confirm(`আপনি কি "${label}" বিজ্ঞপ্তিটি ডিলিট করতে চান?`)) return;
 
   try {
     await apiJson(`/api/admin/jobs/${jobId}`, { method: 'DELETE' });

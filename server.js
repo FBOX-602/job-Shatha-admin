@@ -188,36 +188,19 @@ function requireAdmin(req, res, next) {
 function mapDbJobToFrontend(row) {
   return {
     id: Number(row.id),
-    org: row.org || '',
-    orgEn: row.org_en || row.org || '',
-    short: row.short_name || '',
-    shortEn: row.short_en || row.short_name || '',
-    title: row.title || '',
-    titleEn: row.title_en || row.title || '',
-    ministry: row.ministry || '',
-    ministryEn: row.ministry_en || row.ministry || '',
-    category: row.category || 'admin',
-    vacancies: row.vacancies || '',
-    vacanciesEn: row.vacancies_en || row.vacancies || '',
-    grade: row.grade || '',
-    gradeEn: row.grade_en || row.grade || '',
-    salary: row.salary || '',
-    salaryEn: row.salary_en || row.salary || '',
-    start: row.start_date || '',
-    startEn: row.start_en || row.start_date || '',
-    end: row.end_date || '',
-    endEn: row.end_en || row.end_date || '',
-    deadline: row.deadline || row.end_date || '',
-    deadlineEn: row.deadline_en || row.end_en || row.end_date || '',
-    status: row.status === 'soon' ? 'soon' : 'open',
-    fee: Number(row.fee ?? 99),
-    description: row.description || '',
-    descriptionEn: row.description_en || row.description || '',
-    requirements: Array.isArray(row.requirements) ? row.requirements : [],
-    requirementsEn: Array.isArray(row.requirements_en) ? row.requirements_en : [],
-    duties: row.duties || '',
-    dutiesEn: row.duties_en || row.duties || '',
-    official: row.official_url || '#',
+    // Public fields (shown on Job Card)
+    jobDesignation: row.title || '',
+    jobDesignationEn: row.title_en || row.title || '',
+    ministryCompanyName: row.ministry || row.org || '',
+    ministryCompanyNameEn: row.ministry_en || row.org_en || row.ministry || row.org || '',
+    jobId: String(row.id),
+    applyStartDate: row.start_date || '',
+    applyStartDateEn: row.start_en || row.start_date || '',
+    applyEndDate: row.end_date || row.deadline || '',
+    applyEndDateEn: row.end_en || row.deadline_en || row.end_date || '',
+    // Admin-only field (sent ONLY to Admin Desk, never to public frontend)
+    ministryApplicationLink: row.official_url && row.official_url !== '#' ? row.official_url : '',
+    status: row.status || 'open',
     isActive: row.is_active !== false
   };
 }
@@ -231,52 +214,54 @@ function parseLinesField(val) {
 }
 
 function buildDbJobPayload(b) {
-  const title = String(b.title || '').trim();
-  const org = String(b.org || '').trim();
-  const shortName = String(b.short || '').trim() || org.slice(0, 12);
-  if (!title || !org) {
-    throw new Error('Title and Organization are required.');
+  const title = String(b.jobDesignation || b.title || '').trim();
+  const ministry = String(b.ministryCompanyName || b.ministry || '').trim();
+  const org = String(b.ministryCompanyName || b.org || ministry).trim();
+  
+  if (!title || !ministry) {
+    throw new Error('Job Designation and Ministry / Company Name are required.');
   }
 
-  const category = ['admin', 'education', 'health', 'finance'].includes(b.category) ? b.category : 'admin';
-  const status = b.status === 'soon' ? 'soon' : 'open';
-  const fee = Math.max(0, Math.round(Number(b.fee ?? 99) || 0));
-  const endDate = String(b.end || b.deadline || '').trim();
-  const endEn = String(b.endEn || b.deadlineEn || endDate).trim();
-  const reqBn = parseLinesField(b.requirements);
-  const reqEn = parseLinesField(b.requirementsEn);
+  // Generate short name from ministry
+  const shortName = String(b.short || ministry.slice(0, 12)).trim();
+
+  // Map new field names to existing DB columns
+  const startDate = String(b.applyStartDate || b.start_date || b.start || '').trim();
+  const endDate = String(b.applyEndDate || b.end_date || b.deadline || b.end || '').trim();
+  const startEn = String(b.applyStartDateEn || b.start_en || b.startEn || startDate).trim();
+  const endEn = String(b.applyEndDateEn || b.end_en || b.deadlineEn || b.endEn || endDate).trim();
 
   return {
     org,
-    org_en: String(b.orgEn || org).trim(),
+    org_en: String(b.ministryCompanyNameEn || b.orgEn || ministry).trim(),
     short_name: shortName,
     short_en: String(b.shortEn || shortName).trim(),
     title,
-    title_en: String(b.titleEn || title).trim(),
-    ministry: String(b.ministry || '').trim(),
-    ministry_en: String(b.ministryEn || b.ministry || '').trim(),
-    category,
-    vacancies: String(b.vacancies || '').trim(),
-    vacancies_en: String(b.vacanciesEn || b.vacancies || '').trim(),
-    grade: String(b.grade || '').trim(),
-    grade_en: String(b.gradeEn || b.grade || '').trim(),
-    salary: String(b.salary || '').trim(),
-    salary_en: String(b.salaryEn || b.salary || '').trim(),
-    start_date: String(b.start || '').trim(),
-    start_en: String(b.startEn || b.start || '').trim(),
+    title_en: String(b.jobDesignationEn || b.titleEn || title).trim(),
+    ministry,
+    ministry_en: String(b.ministryCompanyNameEn || b.ministryEn || ministry).trim(),
+    category: 'admin',
+    vacancies: '',
+    vacancies_en: '',
+    grade: '',
+    grade_en: '',
+    salary: '',
+    salary_en: '',
+    start_date: startDate,
+    start_en: startEn,
     end_date: endDate,
     end_en: endEn,
-    deadline: String(b.deadline || endDate).trim(),
-    deadline_en: String(b.deadlineEn || endEn).trim(),
-    status,
-    fee,
-    description: String(b.description || '').trim(),
-    description_en: String(b.descriptionEn || b.description || '').trim(),
-    requirements: reqBn,
-    requirements_en: reqEn.length > 0 ? reqEn : reqBn,
-    duties: String(b.duties || '').trim(),
-    duties_en: String(b.dutiesEn || b.duties || '').trim(),
-    official_url: String(b.official || '#').trim() || '#',
+    deadline: endDate,
+    deadline_en: endEn,
+    status: 'open',
+    fee: 0,
+    description: '',
+    description_en: '',
+    requirements: [],
+    requirements_en: [],
+    duties: '',
+    duties_en: '',
+    official_url: String(b.ministryApplicationLink || b.official || '#').trim() || '#',
     is_active: b.isActive !== false
   };
 }
