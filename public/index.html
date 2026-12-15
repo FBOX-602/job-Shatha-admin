@@ -227,7 +227,7 @@
                     </div>
                   </div>
 
-                  <div class="form-section-title">২. Job ID, আবেদনের তারিখ ও অ্যাডমিন লিংক</div>
+                  <div class="form-section-title">২. Job ID, সার্ভিস ফি, আবেদনের তারিখ ও অ্যাডমিন লিংক</div>
                   <div class="form-grid">
                     <div class="field">
                       <label for="fJobId">Job ID (Auto-generated on create)</label>
@@ -236,6 +236,18 @@
                         type="text"
                         disabled
                         placeholder="সেভ করার পর অটো জেনারেট হবে"
+                      />
+                    </div>
+                    <div class="field">
+                      <label for="fFee">সার্ভিস ফি / কাস্টমার ফি (টাকা) *</label>
+                      <input
+                        id="fFee"
+                        type="number"
+                        min="1"
+                        step="1"
+                        required
+                        value="99"
+                        placeholder="যেমন: 99 বা 150"
                       />
                     </div>
                     <div class="field">
@@ -1202,6 +1214,6 @@
       </div>
     </div>
 
-    <script src="app.js?v=20261203b"></script>
+    <script src="app.js?v=20261215a"></script>
   </body>
 </html>

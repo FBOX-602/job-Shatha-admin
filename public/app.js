@@ -218,6 +218,7 @@ function renderJobsList() {
 
           <div class="job-meta">
             <span>Job ID: <strong>${esc(job.jobId)}</strong></span>
+            <span>সার্ভিস ফি: <strong>৳${Number(job.fee) > 0 ? Number(job.fee) : 99}${Number(job.fee) > 0 ? '' : ' (ডিফল্ট)'}</strong></span>
             <span>আবেদন শুরু: <strong>${esc(job.applyStartDate || '-')}</strong></span>
             <span>আবেদন শেষ: <strong>${esc(job.applyEndDate || '-')}</strong></span>
           </div>
@@ -254,6 +255,7 @@ function populateJobForm(job) {
     $('#fMinistryCompanyName').value = job.ministryCompanyName || job.ministry || job.org || '';
     $('#fMinistryCompanyNameEn').value = job.ministryCompanyNameEn || job.ministryEn || job.orgEn || '';
     $('#fJobId').value = job.jobId || String(job.id);
+    $('#fFee').value = Number(job.fee) > 0 ? String(Number(job.fee)) : '99';
     $('#fApplyStartDate').value = job.applyStartDate || job.start || '';
     $('#fApplyStartDateEn').value = job.applyStartDateEn || job.startEn || '';
     $('#fApplyEndDate').value = job.applyEndDate || job.end || job.deadline || '';
@@ -266,6 +268,7 @@ function populateJobForm(job) {
     $('#fMinistryCompanyName').value = '';
     $('#fMinistryCompanyNameEn').value = '';
     $('#fJobId').value = '';
+    $('#fFee').value = '99';
     $('#fApplyStartDate').value = '';
     $('#fApplyStartDateEn').value = '';
     $('#fApplyEndDate').value = '';
@@ -284,6 +287,7 @@ function collectJobFormPayload() {
     jobDesignationEn: $('#fJobDesignationEn').value.trim(),
     ministryCompanyName: $('#fMinistryCompanyName').value.trim(),
     ministryCompanyNameEn: $('#fMinistryCompanyNameEn').value.trim(),
+    fee: Math.max(1, Math.round(Number($('#fFee').value || 99))),
     applyStartDate: $('#fApplyStartDate').value.trim(),
     applyStartDateEn: $('#fApplyStartDateEn').value.trim(),
     applyEndDate: $('#fApplyEndDate').value.trim(),

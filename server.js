@@ -198,6 +198,7 @@ function mapDbJobToFrontend(row) {
     applyStartDateEn: row.start_en || row.start_date || '',
     applyEndDate: row.end_date || row.deadline || '',
     applyEndDateEn: row.end_en || row.deadline_en || row.end_date || '',
+    fee: Number(row.fee ?? 0),
     // Admin-only field (sent ONLY to Admin Desk, never to public frontend)
     ministryApplicationLink: row.official_url && row.official_url !== '#' ? row.official_url : '',
     status: row.status || 'open',
@@ -254,7 +255,7 @@ function buildDbJobPayload(b) {
     deadline: endDate,
     deadline_en: endEn,
     status: 'open',
-    fee: 0,
+    fee: Math.max(0, Math.round(Number(b.fee || 0))),
     description: '',
     description_en: '',
     requirements: [],
