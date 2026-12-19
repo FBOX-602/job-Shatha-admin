@@ -203,6 +203,10 @@ function renderJobsList() {
         job.isActive === false
           ? `<span class="badge-draft">লুকানো (Hidden)</span>`
           : `<span class="badge-active">প্রকাশিত (Active)</span>`;
+      // মেয়াদ স্ট্যাটাস (সার্ভার থেকে হিসাব করা, Asia/Dhaka)
+      const lifecycleBadge = job.lifecycleLabel
+        ? `<span class="badge badge-${job.lifecycleBadge || 'draft'}">${esc(job.lifecycleLabel)}</span>`
+        : '';
 
       return `
         <article class="job-item ${isEditing ? 'is-editing' : ''}">
@@ -213,6 +217,7 @@ function renderJobsList() {
             </div>
             <div class="job-badges">
               ${activeBadge}
+              ${lifecycleBadge}
             </div>
           </div>
 
