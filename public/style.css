@@ -712,6 +712,16 @@ body {
   color: #636b66;
 }
 
+.badge-expired {
+  background: #fde8e6;
+  color: #ad2018;
+}
+
+.badge-upcoming {
+  background: #e8eef7;
+  color: #33506f;
+}
+
 .job-meta {
   display: flex;
   gap: 12px;

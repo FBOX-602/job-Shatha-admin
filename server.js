@@ -1,5 +1,6 @@
 require('dotenv').config();
 const path = require('path');
+const { circularStatus } = require('./lib/circularStatus');
 const fs = require('fs');
 const crypto = require('crypto');
 const express = require('express');
@@ -186,6 +187,8 @@ function requireAdmin(req, res, next) {
 }
 
 function mapDbJobToFrontend(row) {
+  // Read-only expiry status (Asia/Dhaka) — shown as a badge on the admin desk.
+  const lifecycle = circularStatus(row);
   return {
     id: Number(row.id),
     // Public fields (shown on Job Card)
@@ -202,7 +205,12 @@ function mapDbJobToFrontend(row) {
     // Admin-only field (sent ONLY to Admin Desk, never to public frontend)
     ministryApplicationLink: row.official_url && row.official_url !== '#' ? row.official_url : '',
     status: row.status || 'open',
-    isActive: row.is_active !== false
+    isActive: row.is_active !== false,
+    lifecycleStatus: lifecycle.status,
+    lifecycleLabel: lifecycle.label,
+    lifecycleBadge: lifecycle.badge,
+    lifecycleEndYmd: lifecycle.endYmd,
+    lifecycleHoursLeft: lifecycle.hoursLeft
   };
 }
 
