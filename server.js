@@ -197,6 +197,7 @@ function mapDbJobToFrontend(row) {
     ministryCompanyName: row.ministry || row.org || '',
     ministryCompanyNameEn: row.ministry_en || row.org_en || row.ministry || row.org || '',
     jobId: String(row.id),
+    jobCode: row.job_code || '',
     applyStartDate: row.start_date || '',
     applyStartDateEn: row.start_en || row.start_date || '',
     applyEndDate: row.end_date || row.deadline || '',
@@ -212,6 +213,67 @@ function mapDbJobToFrontend(row) {
     lifecycleEndYmd: lifecycle.endYmd,
     lifecycleHoursLeft: lifecycle.hoursLeft
   };
+}
+
+// ---- Bulk job circular entry helpers -------------------------------------
+const BN_MONTHS_SHORT = [
+  'জানুয়ারি', 'ফেব্রুয়ারি', 'মার্চ', 'এপ্রিল', 'মে', 'জুন',
+  'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর'
+];
+
+const toBnDigits = (value) => String(value).replace(/[0-9]/g, (digit) => '০১২৩৪৫৬৭৮৯'[Number(digit)]);
+
+function isIsoDate(value) {
+  const iso = String(value || '');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return false;
+  const parsed = new Date(`${iso}T00:00:00Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === iso;
+}
+
+/** Convert an HTML date input value to the display strings used by job_circulars. */
+function dateTexts(iso) {
+  const date = new Date(`${iso}T12:00:00Z`);
+  const en = date.toLocaleDateString('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC'
+  });
+  const bn = `${toBnDigits(String(date.getUTCDate()).padStart(2, '0'))} ${BN_MONTHS_SHORT[date.getUTCMonth()]} ${toBnDigits(date.getUTCFullYear())}`;
+  return { iso, bn, en };
+}
+
+async function reserveJobCodes(count) {
+  const { data, error } = await supabaseAdmin.rpc('next_job_codes', { p_count: count });
+  if (error) {
+    // The additive migration may not have been run yet. The bulk route can
+    // still save the positions, but without permanent codes.
+    const missing = error.code === '42883' || /does not exist|Could not find the function|PGRST202|42883/i.test(error.message || '');
+    if (missing) return { codes: [], migrationPending: true };
+    throw new Error(error.message);
+  }
+  const codes = Array.isArray(data) ? data : [];
+  if (codes.length !== count) throw new Error('Job code reservation returned an invalid result.');
+  return { codes, migrationPending: false };
+}
+
+const BULK_ONLY_COLUMNS = [
+  'job_code',
+  'qualification',
+  'qualification_en',
+  'experience',
+  'experience_en'
+];
+
+function withoutBulkOnlyColumns(row) {
+  const legacyRow = { ...row };
+  BULK_ONLY_COLUMNS.forEach((column) => delete legacyRow[column]);
+  return legacyRow;
+}
+
+function isMissingBulkColumnError(error) {
+  const message = String(error?.message || '');
+  return error?.code === '42703' || /column .*does not exist|could not find.*column|PGRST204|42703/i.test(message);
 }
 
 function parseLinesField(val) {
@@ -568,6 +630,110 @@ app.post('/api/admin/jobs', requireAdmin, async (req, res) => {
 
     if (error) throw new Error(error.message);
     res.status(201).json({ job: mapDbJobToFrontend(data) });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+app.post('/api/admin/jobs/bulk', requireAdmin, async (req, res) => {
+  try {
+    const body = req.body || {};
+    const common = body.common || {};
+    const positions = Array.isArray(body.positions) ? body.positions : [];
+
+    if (positions.length === 0) throw new Error('অন্তত একটি পদ যোগ করুন।');
+    if (!isIsoDate(common.applyStartDate) || !isIsoDate(common.applyEndDate)) {
+      throw new Error('আবেদনের শুরুর ও শেষ তারিখ ক্যালেন্ডার থেকে নির্বাচন করুন।');
+    }
+    if (common.applyStartDate > common.applyEndDate) {
+      throw new Error('শুরুর তারিখ শেষ তারিখের পরে হতে পারে না।');
+    }
+
+    const start = dateTexts(common.applyStartDate);
+    const end = dateTexts(common.applyEndDate);
+    const ministry = String(common.ministryCompanyName || '').trim();
+    const ministryEn = String(common.ministryCompanyNameEn || ministry).trim();
+    if (!ministry) throw new Error('মন্ত্রণালয় / প্রতিষ্ঠানের নাম দিন।');
+
+    const link = String(common.applicationLink || common.officialUrl || '').trim();
+    if (link && !/^https?:\/\//i.test(link)) throw new Error('আবেদন লিংক http(s):// দিয়ে শুরু হতে হবে।');
+
+    const rows = positions.map((position, index) => {
+      const designation = String(position.jobDesignation || '').trim();
+      if (!designation) throw new Error(`পদ #${index + 1}: Job Designation (বাংলা) দিন।`);
+
+      // Reuse the existing builder so every legacy column keeps its exact shape.
+      const base = buildDbJobPayload({
+        jobDesignation: designation,
+        jobDesignationEn: position.jobDesignationEn,
+        ministryCompanyName: ministry,
+        ministryCompanyNameEn: ministryEn,
+        applyStartDate: start.bn,
+        applyStartDateEn: start.en,
+        applyEndDate: end.bn,
+        applyEndDateEn: end.en,
+        fee: position.fee
+      });
+
+      return {
+        ...base,
+        vacancies: String(position.vacancies ?? '').trim(),
+        vacancies_en: String(position.vacancies ?? '').trim(),
+        grade: String(position.grade ?? '').trim(),
+        grade_en: String(position.grade ?? '').trim(),
+        salary: String(position.salary ?? '').trim(),
+        salary_en: String(position.salaryEn ?? position.salary ?? '').trim(),
+        qualification: String(position.qualification ?? '').trim(),
+        qualification_en: String(position.qualificationEn ?? position.qualification ?? '').trim(),
+        experience: String(position.experience ?? '').trim(),
+        experience_en: String(position.experienceEn ?? position.experience ?? '').trim(),
+        description: String(position.otherInfo ?? '').trim(),
+        description_en: String(position.otherInfoEn ?? position.otherInfo ?? '').trim(),
+        official_url: link || base.official_url || '#'
+      };
+    });
+
+    let reservation = await reserveJobCodes(rows.length);
+    let codes = reservation.codes;
+    let migrationPending = reservation.migrationPending;
+    let insertRows = rows.map((row, index) => ({
+      ...row,
+      ...(codes[index] ? { job_code: codes[index] } : {})
+    }));
+
+    let { data, error } = await supabaseAdmin.from('job_circulars').insert(insertRows).select('*');
+
+    // If the additive migration has not been applied, its new columns are
+    // absent too. Retry once with only the legacy columns so existing single
+    // and bulk entries remain usable during rollout.
+    if (error && isMissingBulkColumnError(error)) {
+      migrationPending = true;
+      codes = [];
+      insertRows = rows.map(withoutBulkOnlyColumns);
+      ({ data, error } = await supabaseAdmin.from('job_circulars').insert(insertRows).select('*'));
+    }
+
+    // A sequence can be behind manually inserted codes. Reserve a fresh set
+    // once; the first failed multi-row insert is atomic and inserted nothing.
+    if (error && codes.length === rows.length && /duplicate key|unique/i.test(error.message || '')) {
+      const retry = await reserveJobCodes(rows.length);
+      if (!retry.migrationPending && retry.codes.length === rows.length) {
+        codes = retry.codes;
+        migrationPending = false;
+        insertRows = rows.map((row, index) => ({
+          ...row,
+          ...(codes[index] ? { job_code: codes[index] } : {})
+        }));
+        ({ data, error } = await supabaseAdmin.from('job_circulars').insert(insertRows).select('*'));
+      }
+    }
+
+    if (error) throw new Error(error.message);
+    res.status(201).json({
+      created: (data || []).length,
+      migrationPending: Boolean(migrationPending),
+      jobs: (data || []).map(mapDbJobToFrontend)
+    });
   } catch (err) {
     res.status(400).json({ error: err.message });
   }

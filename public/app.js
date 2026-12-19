@@ -27,7 +27,10 @@ const state = {
   editingClientId: null,
   editingSlotId: null,
   editingPromoId: null,
-  selectedOrderId: null
+  selectedOrderId: null,
+  bulkPositions: [],
+  bulkPositionSeq: 0,
+  bulkSaving: false
 };
 
 function esc(value) {
@@ -187,8 +190,9 @@ function renderJobsList() {
     if (filter === 'open' && job.status !== 'open') return false;
     if (filter === 'soon' && job.status !== 'soon') return false;
     if (!query) return true;
-    const hay = `${job.jobDesignation} ${job.jobDesignationEn} ${job.ministryCompanyName} ${job.ministryCompanyNameEn} ${job.jobId}`.toLowerCase();
-    return hay.includes(query);
+    const matchesJobCode = job.jobCode?.toLowerCase().includes(query) || String(job.id) === query;
+    const hay = `${job.jobDesignation} ${job.jobDesignationEn} ${job.ministryCompanyName} ${job.ministryCompanyNameEn} ${job.id} ${job.jobId}`.toLowerCase();
+    return matchesJobCode || hay.includes(query);
   });
 
   if (!filtered.length) {
@@ -207,6 +211,7 @@ function renderJobsList() {
       const lifecycleBadge = job.lifecycleLabel
         ? `<span class="badge badge-${job.lifecycleBadge || 'draft'}">${esc(job.lifecycleLabel)}</span>`
         : '';
+      const displayJobId = job.jobCode || `#${job.id}`;
 
       return `
         <article class="job-item ${isEditing ? 'is-editing' : ''}">
@@ -218,11 +223,12 @@ function renderJobsList() {
             <div class="job-badges">
               ${activeBadge}
               ${lifecycleBadge}
+              ${job.jobCode ? `<span class="badge badge-open bulk-code">${esc(job.jobCode)}</span>` : ''}
             </div>
           </div>
 
           <div class="job-meta">
-            <span>Job ID: <strong>${esc(job.jobId)}</strong></span>
+            <span>Job ID: <strong class="${job.jobCode ? 'bulk-code' : ''}">${esc(displayJobId)}</strong></span>
             <span>সার্ভিস ফি: <strong>৳${Number(job.fee) > 0 ? Number(job.fee) : 99}${Number(job.fee) > 0 ? '' : ' (ডিফল্ট)'}</strong></span>
             <span>আবেদন শুরু: <strong>${esc(job.applyStartDate || '-')}</strong></span>
             <span>আবেদন শেষ: <strong>${esc(job.applyEndDate || '-')}</strong></span>
@@ -259,7 +265,7 @@ function populateJobForm(job) {
     $('#fJobDesignationEn').value = job.jobDesignationEn || job.titleEn || '';
     $('#fMinistryCompanyName').value = job.ministryCompanyName || job.ministry || job.org || '';
     $('#fMinistryCompanyNameEn').value = job.ministryCompanyNameEn || job.ministryEn || job.orgEn || '';
-    $('#fJobId').value = job.jobId || String(job.id);
+    $('#fJobId').value = job.jobCode || `#${job.id}`;
     $('#fFee').value = Number(job.fee) > 0 ? String(Number(job.fee)) : '99';
     $('#fApplyStartDate').value = job.applyStartDate || job.start || '';
     $('#fApplyStartDateEn').value = job.applyStartDateEn || job.startEn || '';
@@ -300,6 +306,316 @@ function collectJobFormPayload() {
     ministryApplicationLink: $('#fMinistryApplicationLink').value.trim(),
     isActive: $('#fIsActive').checked
   };
+}
+
+const BULK_POSITION_FIELDS = [
+  'jobDesignation',
+  'jobDesignationEn',
+  'vacancies',
+  'grade',
+  'salary',
+  'salaryEn',
+  'qualification',
+  'qualificationEn',
+  'experience',
+  'experienceEn',
+  'otherInfo',
+  'otherInfoEn',
+  'fee'
+];
+
+function emptyBulkPosition() {
+  const position = { uid: ++state.bulkPositionSeq, open: true };
+  BULK_POSITION_FIELDS.forEach((field) => {
+    position[field] = field === 'fee' ? '99' : '';
+  });
+  return position;
+}
+
+function setBulkFormMsg(message, isError = false) {
+  const el = $('#bulkFormMsg');
+  if (!el) return;
+  el.textContent = message || '';
+  el.classList.toggle('is-error', Boolean(isError));
+}
+
+function syncBulkPositionsFromDom() {
+  document.querySelectorAll('#bulkPositions .bulk-pos').forEach((card) => {
+    const position = state.bulkPositions.find((item) => item.uid === Number(card.dataset.uid));
+    if (!position) return;
+    card.querySelectorAll('[data-bulk-field]').forEach((input) => {
+      position[input.dataset.bulkField] = input.value;
+    });
+    position.open = card.dataset.open !== 'false';
+  });
+}
+
+function bulkPositionCard(position, index) {
+  const inputField = (name, label, options = {}) => {
+    const id = `bulk-${position.uid}-${name}`;
+    const required = options.required ? ' required' : '';
+    const min = options.min !== undefined ? ` min="${esc(options.min)}"` : '';
+    const step = options.step !== undefined ? ` step="${esc(options.step)}"` : '';
+    return `
+      <div class="field${options.full ? ' full' : ''}">
+        <label for="${id}">${label}${options.required ? ' *' : ''}</label>
+        <input
+          id="${id}"
+          data-bulk-field="${name}"
+          type="${options.type || 'text'}"
+          value="${esc(position[name] ?? '')}"
+          placeholder="${esc(options.placeholder || '')}"
+          ${required}${min}${step}
+        />
+      </div>`;
+  };
+  const textareaField = (name, label, options = {}) => {
+    const id = `bulk-${position.uid}-${name}`;
+    return `
+      <div class="field full">
+        <label for="${id}">${label}</label>
+        <textarea id="${id}" data-bulk-field="${name}" rows="${options.rows || 3}" placeholder="${esc(options.placeholder || '')}">${esc(position[name] ?? '')}</textarea>
+      </div>`;
+  };
+  const isOpen = position.open !== false;
+  const title = position.jobDesignation || 'নতুন পদ';
+
+  return `
+    <article class="bulk-pos" data-uid="${position.uid}" data-open="${isOpen}">
+      <div class="bulk-pos-head">
+        <button class="bulk-pos-toggle" type="button" data-bulk-toggle="${position.uid}" aria-expanded="${isOpen}">
+          <span class="bulk-pos-number">পদ #${index + 1}</span>
+          <strong data-bulk-title>${esc(title)}</strong>
+        </button>
+        <div class="bulk-pos-actions">
+          <button class="btn btn-light btn-xs" type="button" data-bulk-action="duplicate" data-uid="${position.uid}">Duplicate</button>
+          <button class="btn btn-danger-ghost btn-xs" type="button" data-bulk-action="remove" data-uid="${position.uid}" ${state.bulkPositions.length === 1 ? 'disabled' : ''}>Remove</button>
+        </div>
+      </div>
+      <div class="bulk-pos-body">
+        <div class="bulk-grid">
+          ${inputField('jobDesignation', 'Job Designation (বাংলা)', { required: true, placeholder: 'যেমন: অফিস সহকারী' })}
+          ${inputField('jobDesignationEn', 'Job Designation (English)', { placeholder: 'e.g. Office Assistant' })}
+          ${inputField('vacancies', 'Vacancies / শূন্য পদ', { placeholder: 'যেমন: 10' })}
+          ${inputField('grade', 'Grade / গ্রেড', { placeholder: 'যেমন: ১১-১৬' })}
+          ${inputField('salary', 'Salary / বেতন (বাংলা)', { placeholder: 'যেমন: ৯,০০০–২০,০০০ টাকা' })}
+          ${inputField('salaryEn', 'Salary (English)', { placeholder: 'e.g. BDT 9,000–20,000' })}
+          ${inputField('qualification', 'শিক্ষাগত যোগ্যতা', { placeholder: 'যেমন: এইচএসসি পাশ' })}
+          ${inputField('qualificationEn', 'Qualification (English)', { placeholder: 'e.g. HSC passed' })}
+          ${inputField('experience', 'অভিজ্ঞতা', { placeholder: 'যেমন: ২ বছরের অভিজ্ঞতা' })}
+          ${inputField('experienceEn', 'Experience (English)', { placeholder: 'e.g. 2 years experience' })}
+          ${inputField('fee', 'সার্ভিস ফি (টাকা)', { type: 'number', required: true, min: 1, step: 1 })}
+          ${textareaField('otherInfo', 'অন্যান্য তথ্য / Other Info (বাংলা)', { placeholder: 'অতিরিক্ত শর্ত বা তথ্য...' })}
+          ${textareaField('otherInfoEn', 'Other Info (English)', { placeholder: 'Additional information...' })}
+        </div>
+      </div>
+    </article>`;
+}
+
+function renderBulkPositions() {
+  const wrap = $('#bulkPositions');
+  if (!wrap) return;
+  wrap.innerHTML = state.bulkPositions
+    .map((position, index) => bulkPositionCard(position, index))
+    .join('');
+  const count = $('#bulkPositionCount');
+  if (count) count.textContent = `পদ সংখ্যা: ${state.bulkPositions.length}`;
+}
+
+function focusBulkPosition(uid) {
+  requestAnimationFrame(() => {
+    const input = document.querySelector(`#bulkPositions .bulk-pos[data-uid="${uid}"] [data-bulk-field="jobDesignation"]`);
+    input?.focus();
+  });
+}
+
+function addBulkPosition() {
+  syncBulkPositionsFromDom();
+  const position = emptyBulkPosition();
+  state.bulkPositions.push(position);
+  renderBulkPositions();
+  focusBulkPosition(position.uid);
+}
+
+function duplicateBulkPosition(uid) {
+  syncBulkPositionsFromDom();
+  const index = state.bulkPositions.findIndex((position) => position.uid === Number(uid));
+  if (index < 0) return;
+  const source = state.bulkPositions[index];
+  const copy = emptyBulkPosition();
+  // Copy position fields only. A permanent job code is never copied.
+  BULK_POSITION_FIELDS.forEach((field) => {
+    copy[field] = source[field];
+  });
+  state.bulkPositions.splice(index + 1, 0, copy);
+  renderBulkPositions();
+  focusBulkPosition(copy.uid);
+}
+
+function removeBulkPosition(uid) {
+  syncBulkPositionsFromDom();
+  if (state.bulkPositions.length <= 1) {
+    setBulkFormMsg('অন্তত একটি পদ রাখতে হবে।', true);
+    return;
+  }
+  state.bulkPositions = state.bulkPositions.filter((position) => position.uid !== Number(uid));
+  renderBulkPositions();
+}
+
+function toggleBulkPosition(uid) {
+  const card = document.querySelector(`#bulkPositions .bulk-pos[data-uid="${uid}"]`);
+  const position = state.bulkPositions.find((item) => item.uid === Number(uid));
+  if (!card || !position) return;
+  position.open = card.dataset.open === 'false';
+  card.dataset.open = String(position.open);
+  const button = card.querySelector('[data-bulk-toggle]');
+  if (button) button.setAttribute('aria-expanded', String(position.open));
+}
+
+function syncBulkCommonDates() {
+  const start = $('#bulkApplyStartDate');
+  const end = $('#bulkApplyEndDate');
+  if (!start || !end) return;
+  end.min = start.value || '';
+  if (start.value && end.value && end.value < start.value) end.value = '';
+  end.setCustomValidity('');
+}
+
+function showBulkResult(data) {
+  const result = $('#bulkResult');
+  if (!result) return;
+  const jobs = Array.isArray(data.jobs) ? data.jobs : [];
+  const created = data.created ?? jobs.length;
+  result.innerHTML = `
+    <strong>${esc(created)}টি পদ সফলভাবে সেভ হয়েছে।</strong>
+    ${data.migrationPending ? '<p>মাইগ্রেশন pending: Job Code যুক্ত হয়নি; নতুন columns অনুপস্থিত থাকলে সেগুলোও সংরক্ষিত হয়নি।</p>' : ''}
+    <div class="bulk-result-list">
+      ${jobs.map((job) => `
+        <div class="bulk-result-row">
+          <span>${esc(job.jobDesignation || 'পদ')}</span>
+          <span class="bulk-code">${esc(job.jobCode || `#${job.id}`)}</span>
+        </div>`).join('')}
+    </div>`;
+  result.hidden = false;
+}
+
+function resetBulkEntry({ keepResult = true } = {}) {
+  const form = $('#bulkJobForm');
+  if (form) form.reset();
+  state.bulkPositions = [];
+  state.bulkPositionSeq = 0;
+  state.bulkPositions.push(emptyBulkPosition());
+  ['bulkMinistryCompanyName', 'bulkMinistryCompanyNameEn', 'bulkApplyStartDate', 'bulkApplyEndDate', 'bulkApplicationLink'].forEach((id) => {
+    const input = document.getElementById(id);
+    if (input) input.value = '';
+  });
+  renderBulkPositions();
+  syncBulkCommonDates();
+  setBulkFormMsg('');
+  if (!keepResult) {
+    const result = $('#bulkResult');
+    if (result) {
+      result.hidden = true;
+      result.innerHTML = '';
+    }
+  }
+}
+
+async function handleBulkJobSubmit(event) {
+  event.preventDefault();
+  if (state.bulkSaving) return;
+  syncBulkPositionsFromDom();
+  const form = $('#bulkJobForm');
+  if (form && !form.reportValidity()) return;
+
+  const positions = state.bulkPositions.map((position) => {
+    const payload = {};
+    BULK_POSITION_FIELDS.forEach((field) => {
+      payload[field] = position[field];
+    });
+    return payload;
+  });
+  const common = {
+    ministryCompanyName: $('#bulkMinistryCompanyName').value.trim(),
+    ministryCompanyNameEn: $('#bulkMinistryCompanyNameEn').value.trim(),
+    applyStartDate: $('#bulkApplyStartDate').value,
+    applyEndDate: $('#bulkApplyEndDate').value,
+    applicationLink: $('#bulkApplicationLink').value.trim()
+  };
+
+  if (!positions.length) {
+    setBulkFormMsg('অন্তত একটি পদ যোগ করুন।', true);
+    return;
+  }
+  if (!common.applyStartDate || !common.applyEndDate || common.applyStartDate > common.applyEndDate) {
+    setBulkFormMsg('আবেদনের শুরুর ও শেষ তারিখ সঠিক ক্যালেন্ডার থেকে নির্বাচন করুন।', true);
+    return;
+  }
+  const missingDesignation = positions.findIndex((position) => !String(position.jobDesignation || '').trim());
+  if (missingDesignation >= 0) {
+    setBulkFormMsg(`পদ #${missingDesignation + 1}: Job Designation (বাংলা) দিন।`, true);
+    return;
+  }
+
+  const submitBtn = $('#bulkSubmitBtn');
+  state.bulkSaving = true;
+  submitBtn.disabled = true;
+  submitBtn.textContent = 'সেভ হচ্ছে...';
+  setBulkFormMsg('সেভ হচ্ছে...');
+
+  try {
+    const data = await apiJson('/api/admin/jobs/bulk', {
+      method: 'POST',
+      body: JSON.stringify({ common, positions })
+    });
+    showBulkResult(data);
+    resetBulkEntry({ keepResult: true });
+    setBulkFormMsg(data.migrationPending ? 'পদগুলো সেভ হয়েছে; মাইগ্রেশন pending থাকায় কোড যুক্ত হয়নি।' : `${data.created}টি পদ সফলভাবে সেভ হয়েছে।`);
+    await loadOverview();
+    setToast(data.migrationPending ? 'Bulk entry সেভ হয়েছে (কোড ছাড়া)।' : `${data.created}টি নতুন চাকরির বিজ্ঞপ্তি যোগ হয়েছে।`);
+  } catch (err) {
+    setBulkFormMsg(err.message, true);
+    setToast(err.message, true);
+  } finally {
+    state.bulkSaving = false;
+    submitBtn.disabled = false;
+    submitBtn.textContent = 'Save All Positions';
+  }
+}
+
+function initBulkEntry() {
+  if (!state.bulkPositions.length) state.bulkPositions.push(emptyBulkPosition());
+  renderBulkPositions();
+  syncBulkCommonDates();
+
+  $('#bulkJobForm')?.addEventListener('submit', handleBulkJobSubmit);
+  $('#bulkAddPositionBtn')?.addEventListener('click', addBulkPosition);
+  $('#bulkPositions')?.addEventListener('input', (event) => {
+    const input = event.target.closest('[data-bulk-field]');
+    if (!input) return;
+    const card = input.closest('.bulk-pos');
+    const position = state.bulkPositions.find((item) => item.uid === Number(card?.dataset.uid));
+    if (!position) return;
+    position[input.dataset.bulkField] = input.value;
+    if (input.dataset.bulkField === 'jobDesignation') {
+      const title = card.querySelector('[data-bulk-title]');
+      if (title) title.textContent = input.value.trim() || 'নতুন পদ';
+    }
+  });
+  $('#bulkPositions')?.addEventListener('click', (event) => {
+    const toggle = event.target.closest('[data-bulk-toggle]');
+    if (toggle) {
+      toggleBulkPosition(toggle.dataset.bulkToggle);
+      return;
+    }
+    const action = event.target.closest('[data-bulk-action]');
+    if (!action) return;
+    if (action.dataset.bulkAction === 'duplicate') duplicateBulkPosition(action.dataset.uid);
+    if (action.dataset.bulkAction === 'remove') removeBulkPosition(action.dataset.uid);
+  });
+  $('#bulkApplyStartDate')?.addEventListener('input', syncBulkCommonDates);
+  $('#bulkApplyStartDate')?.addEventListener('change', syncBulkCommonDates);
+  $('#bulkApplyEndDate')?.addEventListener('input', () => $('#bulkApplyEndDate')?.setCustomValidity(''));
 }
 
 function openOrderDetailsModal(orderId) {
@@ -905,6 +1221,7 @@ async function handleViewClientDoc(docId, fileName) {
 }
 
 function bindEvents() {
+  initBulkEntry();
   $('#loginForm')?.addEventListener('submit', handleLoginSubmit);
 
   $('#deskLogoutBtn')?.addEventListener('click', () => {

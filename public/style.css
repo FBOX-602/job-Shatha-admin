@@ -1095,3 +1095,154 @@ td {
   padding: 22px 24px;
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.25);
 }
+
+/* Bulk job circular entry — additive styles only. */
+.bulk-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 26px;
+  margin-bottom: 24px;
+  background: var(--card);
+  box-shadow: var(--shadow-md);
+}
+
+.bulk-count {
+  color: var(--green);
+  white-space: nowrap;
+}
+
+.bulk-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.bulk-pos {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 12px;
+  margin-bottom: 10px;
+  background: var(--bg);
+}
+
+.bulk-pos[data-open="false"] .bulk-pos-body {
+  display: none;
+}
+
+.bulk-pos-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.bulk-pos-toggle {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.bulk-pos-toggle strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bulk-pos-number {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.bulk-pos-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.bulk-pos-body {
+  padding-top: 12px;
+}
+
+.bulk-position-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 12px 0;
+}
+
+.bulk-position-tools span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.bulk-code {
+  font-family: Manrope, sans-serif;
+  font-weight: 700;
+  color: var(--green);
+}
+
+.bulk-result {
+  margin-top: 16px;
+  padding: 14px;
+  border-radius: var(--radius-sm);
+  background: var(--green);
+  color: var(--card);
+}
+
+.bulk-result p {
+  margin: 6px 0;
+  color: var(--lime);
+}
+
+.bulk-result-list {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.bulk-result-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--ink);
+}
+
+.bulk-result-row .bulk-code {
+  white-space: nowrap;
+}
+
+@media (max-width: 680px) {
+  .bulk-card {
+    padding: 18px;
+  }
+
+  .bulk-pos-head {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .bulk-pos-toggle {
+    width: 100%;
+  }
+
+  .bulk-result-row {
+    flex-direction: column;
+    gap: 2px;
+  }
+}

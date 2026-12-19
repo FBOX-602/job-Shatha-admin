@@ -15,7 +15,7 @@
       href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="style.css?v=20261209b" />
+    <link rel="stylesheet" href="style.css?v=20261219bulk" />
   </head>
   <body>
     <header class="header">
@@ -171,6 +171,59 @@
 
           <!-- TAB 1: CIRCULARS -->
           <section id="tabCirculars">
+            <section class="bulk-card" id="bulkEntryCard" aria-labelledby="bulkEntryHeading">
+              <div class="card-head">
+                <div>
+                  <h2 id="bulkEntryHeading">Bulk Entry — একাধিক পদ</h2>
+                  <p>একবার Common Information দিয়ে একাধিক পদের বিজ্ঞপ্তি একসঙ্গে সেভ করুন।</p>
+                </div>
+                <strong class="bulk-count" id="bulkPositionCount" aria-live="polite">পদ সংখ্যা: 1</strong>
+              </div>
+
+              <form id="bulkJobForm">
+                <div class="form-section-title">১. Common Information</div>
+                <div class="bulk-grid">
+                  <div class="field">
+                    <label for="bulkMinistryCompanyName">Ministry / Company Name (বাংলা) *</label>
+                    <input id="bulkMinistryCompanyName" type="text" required placeholder="যেমন: জনপ্রশাসন মন্ত্রণালয়" />
+                  </div>
+                  <div class="field">
+                    <label for="bulkMinistryCompanyNameEn">Ministry / Company Name (English)</label>
+                    <input id="bulkMinistryCompanyNameEn" type="text" placeholder="e.g. Ministry of Public Administration" />
+                  </div>
+                  <div class="field">
+                    <label for="bulkApplyStartDate">Apply Start Date *</label>
+                    <input id="bulkApplyStartDate" type="date" required />
+                  </div>
+                  <div class="field">
+                    <label for="bulkApplyEndDate">Apply End Date *</label>
+                    <input id="bulkApplyEndDate" type="date" required />
+                  </div>
+                  <div class="field full">
+                    <label for="bulkApplicationLink">Application Link / মন্ত্রণালয়ের অফিসিয়াল লিংক</label>
+                    <input id="bulkApplicationLink" type="url" placeholder="https://bpsc.teletalk.com.bd" />
+                  </div>
+                </div>
+
+                <div class="form-section-title">২. Positions</div>
+                <div id="bulkPositions" class="bulk-positions" aria-live="polite"></div>
+                <div class="bulk-position-tools">
+                  <button class="btn btn-light btn-xs" id="bulkAddPositionBtn" type="button">
+                    + Add Another Position
+                  </button>
+                  <span>প্রতিটি কার্ডের তথ্য আলাদা; Job Code সার্ভার স্বয়ংক্রিয়ভাবে দেবে।</span>
+                </div>
+
+                <div id="bulkResult" class="bulk-result" aria-live="polite" hidden></div>
+                <div class="form-actions">
+                  <span class="status-toast" id="bulkFormMsg" aria-live="polite"></span>
+                  <button class="btn btn-primary" id="bulkSubmitBtn" type="submit">
+                    Save All Positions
+                  </button>
+                </div>
+              </form>
+            </section>
+
             <div class="workspace">
               <div class="card">
                 <div class="card-head">
@@ -332,7 +385,7 @@
                     id="jobSearch"
                     class="search-input"
                     type="search"
-                    placeholder="পদ বা প্রতিষ্ঠানের নাম দিয়ে খুঁজুন..."
+                    placeholder="Job ID, পদ বা প্রতিষ্ঠানের নাম দিয়ে খুঁজুন..."
                   />
                   <select id="jobFilter" class="filter-select">
                     <option value="all">সব স্ট্যাটাস</option>
@@ -1214,6 +1267,6 @@
       </div>
     </div>
 
-    <script src="app.js?v=20261215a"></script>
+    <script src="app.js?v=20261219bulk"></script>
   </body>
 </html>
