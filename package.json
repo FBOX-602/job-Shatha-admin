@@ -5,7 +5,8 @@
   "description": "Private management console connected to shared Supabase and Google Sheets/Drive",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "test": "node --test tests/*.test.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.120.0",
