@@ -272,6 +272,9 @@ function populateJobForm(job) {
     $('#fApplyEndDate').value = job.applyEndDate || job.end || job.deadline || '';
     $('#fApplyEndDateEn').value = job.applyEndDateEn || job.endEn || job.deadlineEn || '';
     $('#fMinistryApplicationLink').value = job.ministryApplicationLink || job.official || '';
+    setSelectValue($('#fGrade'), job.grade || job.gradeEn || '');
+    setSelectValue($('#fQualification'), job.qualification || '');
+    setSelectValue($('#fQualificationEn'), job.qualificationEn || job.qualification || '');
     $('#fIsActive').checked = job.isActive !== false;
   } else {
     $('#fJobDesignation').value = '';
@@ -285,6 +288,9 @@ function populateJobForm(job) {
     $('#fApplyEndDate').value = '';
     $('#fApplyEndDateEn').value = '';
     $('#fMinistryApplicationLink').value = '';
+    setSelectValue($('#fGrade'), '');
+    setSelectValue($('#fQualification'), '');
+    setSelectValue($('#fQualificationEn'), '');
     $('#fIsActive').checked = true;
   }
 
@@ -304,8 +310,47 @@ function collectJobFormPayload() {
     applyEndDate: $('#fApplyEndDate').value.trim(),
     applyEndDateEn: $('#fApplyEndDateEn').value.trim(),
     ministryApplicationLink: $('#fMinistryApplicationLink').value.trim(),
+    grade: $('#fGrade') ? $('#fGrade').value.trim() : '',
+    gradeEn: $('#fGrade') ? $('#fGrade').value.trim() : '',
+    qualification: $('#fQualification') ? $('#fQualification').value.trim() : '',
+    qualificationEn: $('#fQualificationEn') ? $('#fQualificationEn').value.trim() : '',
     isActive: $('#fIsActive').checked
   };
+}
+
+// Dropdown options shared by the single Add/Edit form and the Bulk Entry form.
+const JOB_GRADE_OPTIONS = Array.from({ length: 20 }, (_, i) => `Grade ${i + 1}`);
+const QUALIFICATION_OPTIONS = [
+  { value: 'এসএসসি পাশ', label: 'এসএসসি পাশ' },
+  { value: 'এইচএসসি পাশ', label: 'এইচএসসি পাশ' },
+  { value: 'ডিপ্লোমা', label: 'ডিপ্লোমা' },
+  { value: 'অনার্স / স্নাতক ডিগ্রি', label: 'অনার্স / স্নাতক ডিগ্রি' },
+  { value: 'মাস্টার্স ডিগ্রি', label: 'মাস্টার্স ডিগ্রি' },
+  { value: 'পিএইচডি', label: 'পিএইচডি' },
+  { value: 'অন্যান্য', label: 'অন্যান্য' }
+];
+const QUALIFICATION_OPTIONS_EN = [
+  { value: 'SSC Pass', label: 'SSC Pass' },
+  { value: 'HSC Pass', label: 'HSC Pass' },
+  { value: 'Diploma', label: 'Diploma' },
+  { value: "Honours / Bachelor's Degree", label: "Honours / Bachelor's Degree" },
+  { value: "Master's Degree", label: "Master's Degree" },
+  { value: 'PhD', label: 'PhD' },
+  { value: 'Other', label: 'Other' }
+];
+
+/**
+ * Put a stored value into a <select> without ever losing legacy free text:
+ * if the database holds something outside the option list (e.g. the old
+ * "১১-১৬" grade text), it is added as an extra option and stays selected.
+ */
+function setSelectValue(select, value) {
+  if (!select) return;
+  const text = String(value ?? '').trim();
+  if (text && !Array.from(select.options).some((option) => option.value === text)) {
+    select.appendChild(new Option(text, text));
+  }
+  select.value = text;
 }
 
 const BULK_POSITION_FIELDS = [
@@ -369,6 +414,23 @@ function bulkPositionCard(position, index) {
         />
       </div>`;
   };
+  const selectField = (name, label, choices, options = {}) => {
+    const id = `bulk-${position.uid}-${name}`;
+    const current = String(position[name] ?? '');
+    const known = choices.some((choice) => choice.value === current);
+    const legacy = current && !known ? `<option value="${esc(current)}" selected>${esc(current)}</option>` : '';
+    return `
+      <div class="field${options.full ? ' full' : ''}">
+        <label for="${id}">${label}</label>
+        <select id="${id}" data-bulk-field="${name}">
+          <option value="">${esc(options.placeholder || '— নির্বাচন করুন —')}</option>
+          ${choices
+            .map((choice) => `<option value="${esc(choice.value)}"${choice.value === current ? ' selected' : ''}>${esc(choice.label)}</option>`)
+            .join('')}
+          ${legacy}
+        </select>
+      </div>`;
+  };
   const textareaField = (name, label, options = {}) => {
     const id = `bulk-${position.uid}-${name}`;
     return `
@@ -397,11 +459,11 @@ function bulkPositionCard(position, index) {
           ${inputField('jobDesignation', 'Job Designation (বাংলা)', { required: true, placeholder: 'যেমন: অফিস সহকারী' })}
           ${inputField('jobDesignationEn', 'Job Designation (English)', { placeholder: 'e.g. Office Assistant' })}
           ${inputField('vacancies', 'Vacancies / শূন্য পদ', { placeholder: 'যেমন: 10' })}
-          ${inputField('grade', 'Grade / গ্রেড', { placeholder: 'যেমন: ১১-১৬' })}
+          ${selectField('grade', 'Job Grade / চাকরির গ্রেড', JOB_GRADE_OPTIONS.map((g) => ({ value: g, label: g })))}
           ${inputField('salary', 'Salary / বেতন (বাংলা)', { placeholder: 'যেমন: ৯,০০০–২০,০০০ টাকা' })}
           ${inputField('salaryEn', 'Salary (English)', { placeholder: 'e.g. BDT 9,000–20,000' })}
-          ${inputField('qualification', 'শিক্ষাগত যোগ্যতা', { placeholder: 'যেমন: এইচএসসি পাশ' })}
-          ${inputField('qualificationEn', 'Qualification (English)', { placeholder: 'e.g. HSC passed' })}
+          ${selectField('qualification', 'শিক্ষাগত যোগ্যতা', QUALIFICATION_OPTIONS)}
+          ${selectField('qualificationEn', 'Qualification (English)', QUALIFICATION_OPTIONS_EN, { placeholder: '— Select —' })}
           ${inputField('experience', 'অভিজ্ঞতা', { placeholder: 'যেমন: ২ বছরের অভিজ্ঞতা' })}
           ${inputField('experienceEn', 'Experience (English)', { placeholder: 'e.g. 2 years experience' })}
           ${inputField('fee', 'সার্ভিস ফি (টাকা)', { type: 'number', required: true, min: 1, step: 1 })}
