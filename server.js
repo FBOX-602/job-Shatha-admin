@@ -314,8 +314,8 @@ function buildDbJobPayload(b) {
     category: 'admin',
     vacancies: '',
     vacancies_en: '',
-    grade: '',
-    grade_en: '',
+    grade: String(b.grade || b.gradeEn || '').trim(),
+    grade_en: String(b.gradeEn || b.grade || '').trim(),
     salary: '',
     salary_en: '',
     start_date: startDate,
@@ -326,6 +326,14 @@ function buildDbJobPayload(b) {
     deadline_en: endEn,
     status: 'open',
     fee: Math.max(0, Math.round(Number(b.fee || 0))),
+    // qualification columns ship with the additive migration, so only send them
+    // when the client actually provides them (older panel builds / pre-migration DBs).
+    ...(Object.hasOwn(b, 'qualification') || Object.hasOwn(b, 'qualificationEn')
+      ? {
+          qualification: String(b.qualification || '').trim(),
+          qualification_en: String(b.qualificationEn || b.qualification || '').trim()
+        }
+      : {}),
     description: '',
     description_en: '',
     requirements: [],
@@ -622,11 +630,21 @@ app.get('/api/admin/overview', requireAdmin, async (req, res) => {
 app.post('/api/admin/jobs', requireAdmin, async (req, res) => {
   try {
     const payload = buildDbJobPayload(req.body || {});
-    const { data, error } = await supabaseAdmin
+    let { data, error } = await supabaseAdmin
       .from('job_circulars')
       .insert(payload)
       .select('*')
       .single();
+
+    // Qualification/PDF columns ship with the additive migration. If they are
+    // not there yet, retry once with the legacy columns so saving never breaks.
+    if (error && isMissingBulkColumnError(error)) {
+      ({ data, error } = await supabaseAdmin
+        .from('job_circulars')
+        .insert(withoutBulkOnlyColumns(payload))
+        .select('*')
+        .single());
+    }
 
     if (error) throw new Error(error.message);
     res.status(201).json({ job: mapDbJobToFrontend(data) });
@@ -746,12 +764,21 @@ app.put('/api/admin/jobs/:id', requireAdmin, async (req, res) => {
       return res.status(400).json({ error: 'Invalid circular ID.' });
     }
     const payload = buildDbJobPayload(req.body || {});
-    const { data, error } = await supabaseAdmin
+    let { data, error } = await supabaseAdmin
       .from('job_circulars')
       .update(payload)
       .eq('id', jobId)
       .select('*')
       .single();
+
+    if (error && isMissingBulkColumnError(error)) {
+      ({ data, error } = await supabaseAdmin
+        .from('job_circulars')
+        .update(withoutBulkOnlyColumns(payload))
+        .eq('id', jobId)
+        .select('*')
+        .single());
+    }
 
     if (error) throw new Error(error.message);
     res.json({ job: mapDbJobToFrontend(data) });
