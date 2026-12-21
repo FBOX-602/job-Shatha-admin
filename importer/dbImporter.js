@@ -34,10 +34,38 @@ function getSupabaseAdmin() {
   });
 }
 
+// Columns added by the public site's Teletalk migration
+// (20261223000001_teletalk_public_cards.sql). Until that migration is
+// applied the importer must work without them, so every read/write below
+// retries once with the legacy column set.
+const TELETALK_COLUMNS = ['source', 'external_id', 'source_url', 'source_label', 'imported_at', 'job_code'];
+
+function isMissingColumnError(error) {
+  const message = String(error?.message || '');
+  return error?.code === '42703' || /column .*does not exist|could not find.*column|PGRST204|42703/i.test(message);
+}
+
+function stripTeletalkColumns(row) {
+  const legacyRow = { ...row };
+  TELETALK_COLUMNS.forEach((column) => delete legacyRow[column]);
+  return legacyRow;
+}
+
+const LEGACY_EXISTING_SELECT =
+  'id, org, org_en, title, title_en, deadline, deadline_en, vacancies_en, description, description_en, official_url, is_active';
+
 async function fetchExistingCirculars(supabaseAdmin) {
+  const withProvenance = await supabaseAdmin
+    .from('job_circulars')
+    .select(`id, job_code, source, external_id, ${LEGACY_EXISTING_SELECT}`)
+    .order('id', { ascending: true });
+  if (!withProvenance.error) return withProvenance.data || [];
+  if (!isMissingColumnError(withProvenance.error)) {
+    throw new Error(`Failed loading existing circulars: ${withProvenance.error.message}`);
+  }
   const { data, error } = await supabaseAdmin
     .from('job_circulars')
-    .select('id, org, org_en, title, title_en, deadline, deadline_en, vacancies_en, description, description_en, official_url, is_active')
+    .select(LEGACY_EXISTING_SELECT)
     .order('id', { ascending: true });
   if (error) throw new Error(`Failed loading existing circulars: ${error.message}`);
   return data || [];
@@ -45,6 +73,21 @@ async function fetchExistingCirculars(supabaseAdmin) {
 
 function findDuplicateInDb(existingRows, mapped) {
   const jobId = String(mapped?.meta?.jobId || '').trim();
+  const externalId = mapped?.meta?.numericId;
+
+  // Strongest identity first: the same Teletalk listing must never become a
+  // second card (matches the DB's unique(source, external_id) / unique(job_code)).
+  if (externalId !== undefined && externalId !== null && externalId !== '') {
+    const byExternalId = existingRows.find(r =>
+      r.external_id !== undefined && r.external_id !== null && String(r.external_id) === String(externalId)
+    );
+    if (byExternalId) return { row: byExternalId, matchReason: 'external_id' };
+  }
+  if (jobId) {
+    const byJobCode = existingRows.find(r => r.job_code && String(r.job_code) === jobId);
+    if (byJobCode) return { row: byJobCode, matchReason: 'job_code' };
+  }
+
   const normOrgEn = normalizeTitle(mapped.dbPayload.org_en);
   const normTitleEn = normalizeTitle(mapped.dbPayload.title_en);
   const normOrgBn = normalizeTitle(mapped.dbPayload.org);
@@ -123,7 +166,10 @@ async function saveDraftCircular({ supabaseAdmin, existingRows, ledger, mapped, 
       return { outcome: 'DRY_RUN_UPDATE', dbId: existing.id };
     }
 
-    const updatePayload = { ...mapped.dbPayload, is_active: existing.is_active };
+    // Refresh the content, but never rewrite the card's identity/provenance
+    // (source, external_id, job_code, imported_at) — those belong to the
+    // row that was imported first.
+    const updatePayload = stripTeletalkColumns({ ...mapped.dbPayload, is_active: existing.is_active });
     const { data: updated, error: upErr } = await supabaseAdmin
       .from('job_circulars')
       .update(updatePayload)
@@ -155,11 +201,22 @@ async function saveDraftCircular({ supabaseAdmin, existingRows, ledger, mapped, 
     return { outcome: 'DRY_RUN_VALIDATED', dbId: null };
   }
 
-  const { data: inserted, error: insErr } = await supabaseAdmin
+  const insertPayload = { ...mapped.dbPayload, is_active: false };
+  let { data: inserted, error: insErr } = await supabaseAdmin
     .from('job_circulars')
-    .insert({ ...mapped.dbPayload, is_active: false })
+    .insert(insertPayload)
     .select('id, is_active')
     .single();
+
+  // Teletalk provenance columns ship with an additive migration; retry once
+  // without them so importing keeps working before it is applied.
+  if (insErr && isMissingColumnError(insErr)) {
+    ({ data: inserted, error: insErr } = await supabaseAdmin
+      .from('job_circulars')
+      .insert(stripTeletalkColumns(insertPayload))
+      .select('id, is_active')
+      .single());
+  }
 
   if (insErr || !inserted?.id) {
     throw new Error(`DB insert failed for ${jobId}: ${insErr?.message || 'no row returned'}`);
@@ -192,5 +249,9 @@ module.exports = {
   getSupabaseAdmin,
   fetchExistingCirculars,
   validateMappedPayload,
-  saveDraftCircular
+  saveDraftCircular,
+  findDuplicateInDb,
+  stripTeletalkColumns,
+  isMissingColumnError,
+  TELETALK_COLUMNS
 };

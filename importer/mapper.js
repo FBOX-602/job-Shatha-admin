@@ -222,8 +222,20 @@ function mapCircularToDb({ details, orgInfo, sourceUrl, pdfUrl, pdfSha256, extra
     duties: String(pos.dutiesBn || `${titleBn} পদের দাপ্তরিক ও নিয়োগবিধি অনুযায়ী নির্ধারিত দায়িত্ব পালন।`).trim(),
     duties_en: String(pos.dutiesEn || `Perform official duties assigned to ${titleEn} as per government service rules.`).trim(),
     official_url: String(details.application_site || extractedPdf.applyUrl || '#').trim(),
+    // Provenance shared with the public site's Teletalk public-card import
+    // (additive migration 20261223000001_teletalk_public_cards.sql). The
+    // importer retries without these columns when the migration has not
+    // been applied yet, so older databases keep working.
+    source: 'teletalk',
+    external_id: Number.isFinite(Number(details.id)) ? Number(details.id) : String(details.id ?? ''),
+    source_url: String(sourceUrl || ''),
+    source_label: 'AllJobs by Teletalk',
+    imported_at: new Date().toISOString(),
     is_active: false // Always Draft / Pending Review per Phase 6
   };
+
+  const publicJobCode = String(details.job_id || '').trim();
+  if (publicJobCode) dbPayload.job_code = publicJobCode;
 
   return {
     dbPayload,
