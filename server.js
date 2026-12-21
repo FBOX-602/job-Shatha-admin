@@ -203,6 +203,37 @@ function mapDbJobToFrontend(row) {
     applyEndDate: row.end_date || row.deadline || '',
     applyEndDateEn: row.end_en || row.deadline_en || row.end_date || '',
     fee: Number(row.fee ?? 0),
+    // Fields the single Add/Edit form does not render, but which must survive
+    // an edit or a hide/publish toggle untouched (e.g. the vacancy count and
+    // long-form text of a Teletalk-imported or PDF-imported circular).
+    category: row.category || '',
+    shortName: row.short_name || '',
+    shortEn: row.short_en || '',
+    vacancies: row.vacancies || '',
+    vacanciesEn: row.vacancies_en || '',
+    grade: row.grade || '',
+    gradeEn: row.grade_en || '',
+    salary: row.salary || '',
+    salaryEn: row.salary_en || '',
+    description: row.description || '',
+    descriptionEn: row.description_en || '',
+    requirements: Array.isArray(row.requirements) ? row.requirements : [],
+    requirementsEn: Array.isArray(row.requirements_en) ? row.requirements_en : [],
+    duties: row.duties || '',
+    dutiesEn: row.duties_en || '',
+    qualification: row.qualification || '',
+    qualificationEn: row.qualification_en || '',
+    experience: row.experience || '',
+    experienceEn: row.experience_en || '',
+    // Provenance from the additive Teletalk migration in the public-site repo
+    // (20261223000001_teletalk_public_cards.sql). These columns are `undefined`
+    // until that migration is applied, so every row stays readable either way.
+    // Admin Desk only — never sent to the public frontend.
+    source: row.source || null,
+    externalId: row.external_id !== undefined && row.external_id !== null ? row.external_id : null,
+    sourceUrl: row.source_url || '',
+    sourceLabel: row.source_label || '',
+    importedAt: row.imported_at || null,
     // Admin-only field (sent ONLY to Admin Desk, never to public frontend)
     ministryApplicationLink: row.official_url && row.official_url !== '#' ? row.official_url : '',
     status: row.status || 'open',
@@ -284,17 +315,23 @@ function parseLinesField(val) {
     .filter(Boolean);
 }
 
-function buildDbJobPayload(b) {
+const JOB_CATEGORIES = ['admin', 'education', 'health', 'finance'];
+const JOB_STATUSES = ['open', 'soon'];
+
+function buildDbJobPayload(b, { forUpdate = false } = {}) {
   const title = String(b.jobDesignation || b.title || '').trim();
   const ministry = String(b.ministryCompanyName || b.ministry || '').trim();
   const org = String(b.ministryCompanyName || b.org || ministry).trim();
-  
+
   if (!title || !ministry) {
     throw new Error('Job Designation and Ministry / Company Name are required.');
   }
 
-  // Generate short name from ministry
-  const shortName = String(b.short || ministry.slice(0, 12)).trim();
+  const has = (key) => Object.hasOwn(b, key);
+
+  // Generate short name from ministry (unless the caller preserved one, e.g.
+  // an imported circular whose stored short_name is shorter than the org name)
+  const shortName = String(b.shortName || b.short || ministry.slice(0, 12)).trim();
 
   // Map new field names to existing DB columns
   const startDate = String(b.applyStartDate || b.start_date || b.start || '').trim();
@@ -302,7 +339,10 @@ function buildDbJobPayload(b) {
   const startEn = String(b.applyStartDateEn || b.start_en || b.startEn || startDate).trim();
   const endEn = String(b.applyEndDateEn || b.end_en || b.deadlineEn || b.endEn || endDate).trim();
 
-  return {
+  const category = JOB_CATEGORIES.includes(b.category) ? b.category : 'admin';
+  const status = JOB_STATUSES.includes(b.status) ? b.status : 'open';
+
+  const payload = {
     org,
     org_en: String(b.ministryCompanyNameEn || b.orgEn || ministry).trim(),
     short_name: shortName,
@@ -311,38 +351,62 @@ function buildDbJobPayload(b) {
     title_en: String(b.jobDesignationEn || b.titleEn || title).trim(),
     ministry,
     ministry_en: String(b.ministryCompanyNameEn || b.ministryEn || ministry).trim(),
-    category: 'admin',
-    vacancies: '',
-    vacancies_en: '',
+    category,
+    // Long-form / bulk-only fields: honour them when the client sends them
+    // (edit-form preservation + hide/publish toggles), otherwise keep the
+    // historic empty defaults for plain inserts.
+    vacancies: String(b.vacancies ?? '').trim(),
+    vacancies_en: String(b.vacanciesEn ?? b.vacancies ?? '').trim(),
     grade: String(b.grade || b.gradeEn || '').trim(),
     grade_en: String(b.gradeEn || b.grade || '').trim(),
-    salary: '',
-    salary_en: '',
+    salary: String(b.salary ?? '').trim(),
+    salary_en: String(b.salaryEn ?? b.salary ?? '').trim(),
     start_date: startDate,
     start_en: startEn,
     end_date: endDate,
     end_en: endEn,
     deadline: endDate,
     deadline_en: endEn,
-    status: 'open',
+    status,
     fee: Math.max(0, Math.round(Number(b.fee || 0))),
     // qualification columns ship with the additive migration, so only send them
     // when the client actually provides them (older panel builds / pre-migration DBs).
-    ...(Object.hasOwn(b, 'qualification') || Object.hasOwn(b, 'qualificationEn')
+    ...(has('qualification') || has('qualificationEn')
       ? {
           qualification: String(b.qualification || '').trim(),
           qualification_en: String(b.qualificationEn || b.qualification || '').trim()
         }
       : {}),
-    description: '',
-    description_en: '',
-    requirements: [],
-    requirements_en: [],
-    duties: '',
-    duties_en: '',
+    description: String(b.description ?? '').trim(),
+    description_en: String(b.descriptionEn ?? b.description ?? '').trim(),
+    requirements: parseJsonListField(b.requirements),
+    requirements_en: parseJsonListField(b.requirementsEn ?? b.requirements),
+    duties: String(b.duties ?? '').trim(),
+    duties_en: String(b.dutiesEn ?? b.duties ?? '').trim(),
     official_url: String(b.ministryApplicationLink || b.official || '#').trim() || '#',
     is_active: b.isActive !== false
   };
+
+  if (forUpdate) {
+    // An edit must never wipe fields the form does not render. Omit any
+    // long-form column the client did not actually send, so the stored
+    // value (vacancy count, description, requirements, …) stays untouched.
+    // Identity/provenance columns (job_code, source, external_id, …) are
+    // never part of this payload, so an imported card keeps its identity.
+    const dropIfAbsent = (columns, keys) => {
+      if (!keys.some(has)) columns.forEach((column) => delete payload[column]);
+    };
+    dropIfAbsent(['short_name', 'short_en'], ['shortName', 'short', 'shortEn']);
+    dropIfAbsent(['vacancies', 'vacancies_en'], ['vacancies', 'vacanciesEn']);
+    dropIfAbsent(['salary', 'salary_en'], ['salary', 'salaryEn']);
+    dropIfAbsent(['description', 'description_en'], ['description', 'descriptionEn']);
+    dropIfAbsent(['requirements', 'requirements_en'], ['requirements', 'requirementsEn']);
+    dropIfAbsent(['duties', 'duties_en'], ['duties', 'dutiesEn']);
+    if (!JOB_CATEGORIES.includes(b.category)) delete payload.category;
+    if (!JOB_STATUSES.includes(b.status)) delete payload.status;
+  }
+
+  return payload;
 }
 
 function parseJsonListField(val) {
@@ -763,7 +827,7 @@ app.put('/api/admin/jobs/:id', requireAdmin, async (req, res) => {
     if (!Number.isInteger(jobId) || jobId <= 0) {
       return res.status(400).json({ error: 'Invalid circular ID.' });
     }
-    const payload = buildDbJobPayload(req.body || {});
+    const payload = buildDbJobPayload(req.body || {}, { forUpdate: true });
     let { data, error } = await supabaseAdmin
       .from('job_circulars')
       .update(payload)

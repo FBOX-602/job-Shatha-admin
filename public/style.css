@@ -722,6 +722,11 @@ body {
   color: #33506f;
 }
 
+.badge-teletalk {
+  background: #e0f2fe;
+  color: #075985;
+}
+
 .job-meta {
   display: flex;
   gap: 12px;

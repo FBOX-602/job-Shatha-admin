@@ -183,15 +183,22 @@ function renderJobsList() {
 
   const query = ($('#jobSearch')?.value || '').trim().toLowerCase();
   const filter = $('#jobFilter')?.value || 'all';
+  const sourceFilter = $('#jobSourceFilter')?.value || 'all';
 
   const filtered = (state.overview.jobs || []).filter(job => {
     if (filter === 'active' && job.isActive === false) return false;
     if (filter === 'inactive' && job.isActive !== false) return false;
     if (filter === 'open' && job.status !== 'open') return false;
     if (filter === 'soon' && job.status !== 'soon') return false;
+    // Read-only lifecycle (server-computed expiry) filters
+    if (filter === 'expired' && job.lifecycleStatus !== 'expired') return false;
+    if (filter === 'upcoming' && job.lifecycleStatus !== 'upcoming') return false;
+    // Provenance filter: Teletalk public cards vs everything created by hand
+    if (sourceFilter === 'teletalk' && job.source !== 'teletalk') return false;
+    if (sourceFilter === 'manual' && job.source === 'teletalk') return false;
     if (!query) return true;
     const matchesJobCode = job.jobCode?.toLowerCase().includes(query) || String(job.id) === query;
-    const hay = `${job.jobDesignation} ${job.jobDesignationEn} ${job.ministryCompanyName} ${job.ministryCompanyNameEn} ${job.id} ${job.jobId}`.toLowerCase();
+    const hay = `${job.jobDesignation} ${job.jobDesignationEn} ${job.ministryCompanyName} ${job.ministryCompanyNameEn} ${job.id} ${job.jobId} ${job.source || ''} ${job.sourceLabel || ''} ${job.externalId ?? ''} ${job.sourceUrl || ''}`.toLowerCase();
     return matchesJobCode || hay.includes(query);
   });
 
@@ -211,6 +218,13 @@ function renderJobsList() {
       const lifecycleBadge = job.lifecycleLabel
         ? `<span class="badge badge-${job.lifecycleBadge || 'draft'}">${esc(job.lifecycleLabel)}</span>`
         : '';
+      // সূত্র ব্যাজ: Teletalk থেকে অটো-ইম্পোর্ট করা পাবলিক কার্ড চেনা যায়
+      const sourceBadge = job.source === 'teletalk'
+        ? `<span class="badge badge-teletalk" title="${esc(job.sourceLabel || 'AllJobs by Teletalk')}">Teletalk · AllJobs</span>`
+        : (job.source ? `<span class="badge badge-draft">${esc(job.source)}</span>` : '');
+      const sourceLink = job.sourceUrl && /^https?:\/\//i.test(job.sourceUrl)
+        ? `<span>সূত্র: <a href="${esc(job.sourceUrl)}" target="_blank" rel="noopener noreferrer">${esc(job.sourceLabel || 'AllJobs by Teletalk')}</a></span>`
+        : '';
       const displayJobId = job.jobCode || `#${job.id}`;
 
       return `
@@ -223,6 +237,7 @@ function renderJobsList() {
             <div class="job-badges">
               ${activeBadge}
               ${lifecycleBadge}
+              ${sourceBadge}
               ${job.jobCode ? `<span class="badge badge-open bulk-code">${esc(job.jobCode)}</span>` : ''}
             </div>
           </div>
@@ -232,6 +247,8 @@ function renderJobsList() {
             <span>সার্ভিস ফি: <strong>৳${Number(job.fee) > 0 ? Number(job.fee) : 99}${Number(job.fee) > 0 ? '' : ' (ডিফল্ট)'}</strong></span>
             <span>আবেদন শুরু: <strong>${esc(job.applyStartDate || '-')}</strong></span>
             <span>আবেদন শেষ: <strong>${esc(job.applyEndDate || '-')}</strong></span>
+            ${job.vacancies ? `<span>শূন্য পদ: <strong>${esc(job.vacancies)}</strong></span>` : ''}
+            ${sourceLink}
           </div>
 
           <div class="job-actions">
@@ -298,8 +315,30 @@ function populateJobForm(job) {
   renderJobsList();
 }
 
+// Fields this form cannot render. When editing, they are sent back exactly
+// as loaded so saving (e.g. only changing the fee) never wipes the vacancy
+// count, long-form text, category or status of an imported circular.
+const PRESERVED_JOB_FIELDS = [
+  'category',
+  'status',
+  'shortName',
+  'shortEn',
+  'vacancies',
+  'vacanciesEn',
+  'salary',
+  'salaryEn',
+  'description',
+  'descriptionEn',
+  'requirements',
+  'requirementsEn',
+  'duties',
+  'dutiesEn',
+  'experience',
+  'experienceEn'
+];
+
 function collectJobFormPayload() {
-  return {
+  const payload = {
     jobDesignation: $('#fJobDesignation').value.trim(),
     jobDesignationEn: $('#fJobDesignationEn').value.trim(),
     ministryCompanyName: $('#fMinistryCompanyName').value.trim(),
@@ -316,6 +355,17 @@ function collectJobFormPayload() {
     qualificationEn: $('#fQualificationEn') ? $('#fQualificationEn').value.trim() : '',
     isActive: $('#fIsActive').checked
   };
+
+  const editingId = Number($('#jobEditingId')?.value);
+  if (editingId > 0) {
+    const editingJob = (state.overview.jobs || []).find(job => Number(job.id) === editingId);
+    if (editingJob) {
+      PRESERVED_JOB_FIELDS.forEach(field => {
+        if (editingJob[field] !== undefined) payload[field] = editingJob[field];
+      });
+    }
+  }
+  return payload;
 }
 
 // Dropdown options shared by the single Add/Edit form and the Bulk Entry form.
@@ -1304,6 +1354,7 @@ function bindEvents() {
 
   $('#jobSearch')?.addEventListener('input', renderJobsList);
   $('#jobFilter')?.addEventListener('change', renderJobsList);
+  $('#jobSourceFilter')?.addEventListener('change', renderJobsList);
   $('#orderSearch')?.addEventListener('input', renderOrdersTable);
   $('#clientSearch')?.addEventListener('input', renderClientsTable);
 
